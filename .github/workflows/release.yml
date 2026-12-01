@@ -35,11 +35,13 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; then
             echo "Le tag $GITHUB_REF_NAME ne correspond pas à package.json (v$VER)"; exit 1
           fi
-          if gh release view "v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # Published = the release exists AND carries latest.yml (what installed apps read to update).
+          ASSETS="$(gh release view "v$VER" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+          if echo "$ASSETS" | grep -qx 'latest.yml'; then
             echo "La version $VER est déjà publiée : rien à faire."
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
-            echo "Nouvelle version $VER : publication."
+            echo "Version $VER à publier (ou release incomplète à réparer)."
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -65,7 +67,22 @@ jobs:
             git push origin "$TAG"
           fi
 
-      - name: Fabriquer et publier l'installateur
-        run: npm run release:win
+      # Built without publishing, then uploaded in one go: electron-builder's own upload creates the
+      # release from several parallel uploads at once and can leave it without the installer/latest.yml.
+      - name: Fabriquer l'installateur
+        run: npm run dist:win
+
+      - name: Mettre la release en ligne (installateur + latest.yml)
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ needs.check.outputs.version }}"
+          FILES=("release/Agent-Canvas-Setup-$VER.exe" "release/Agent-Canvas-Setup-$VER.exe.blockmap" "release/latest.yml")
+          ls -l "${FILES[@]}"
+          if gh release view "v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "v$VER" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "v$VER" "${FILES[@]}" --title "Agent Canvas $VER" --generate-notes --verify-tag --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release view "v$VER" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx 'latest.yml'
