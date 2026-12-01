@@ -64,7 +64,7 @@ npm run dist:win     # crée l'installateur dans release/
 ### Publier une nouvelle version
 
 1. **Une seule fois** : double-clique sur `connexion-github.bat` (installe GitHub CLI si besoin et connecte ce PC à ton compte GitHub).
-2. **À chaque version** : double-clique sur `publier.bat`. Il récupère les dernières modifications de GitHub, lance les tests (et s'arrête si l'un échoue), augmente le numéro de version, enregistre le code sur GitHub et envoie l'étiquette `vX.Y.Z`. **GitHub Actions** (`.github/workflows/release.yml`) refait les tests, fabrique l'installateur sur une machine propre et met la release en ligne (avec `latest.yml`). Suivi : onglet *Actions* du dépôt.
+2. **À chaque version** : double-clique sur `publier.bat`. Il récupère les dernières modifications de GitHub, lance les tests (et s'arrête si l'un échoue), augmente le numéro de version et envoie le code sur GitHub. Dès qu'une version sans release arrive sur `main`, **GitHub Actions** (`.github/workflows/release.yml`) refait les tests, fabrique l'installateur sur une machine propre et met la release en ligne (avec `latest.yml`). Suivi : onglet *Actions* du dépôt.
 3. Les utilisateurs reçoivent la nouvelle version tout seuls (vérification au démarrage, toutes les 6 h, ou via le bouton **Mises à jour** de l'app).
 
 Chaque push est vérifié automatiquement (TypeScript, build, tests) par `.github/workflows/ci.yml`.

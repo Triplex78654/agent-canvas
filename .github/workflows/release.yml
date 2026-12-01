@@ -1,21 +1,51 @@
-# Publishes a new version of the Windows app when a "v*" tag is pushed (publier.bat does it).
+# Publishes the Windows app as soon as main carries a version (package.json) that has no release yet
+# (publier.bat bumps the version and pushes), or when a "v*" tag is pushed.
 # The installer is built on GitHub's clean machines (not on a personal PC), after the tests,
 # and uploaded with latest.yml: installed apps pick it up through the "Mises à jour" button.
 name: Release Windows
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+# One release at a time: a second run waits, then sees the release already exists and stops.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="$(node -p "require('./package.json').version")"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; then
+            echo "Le tag $GITHUB_REF_NAME ne correspond pas à package.json (v$VER)"; exit 1
+          fi
+          if gh release view "v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "La version $VER est déjà publiée : rien à faire."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nouvelle version $VER : publication."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,15 +53,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-
-      - name: Version du tag = version de package.json
-        shell: bash
-        run: |
-          PKG="v$(node -p "require('./package.json').version")"
-          if [ "$PKG" != "$GITHUB_REF_NAME" ]; then
-            echo "Le tag $GITHUB_REF_NAME ne correspond pas à package.json ($PKG)"; exit 1
-          fi
-
       - run: npm ci
       - run: npm test
 
