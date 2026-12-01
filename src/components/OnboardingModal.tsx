@@ -156,7 +156,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                         )}
                         <div className="min-w-0">
                           <div className="text-xs text-zinc-200 truncate">{cli.title}</div>
-                          {!cli.installed && cli.installHint && (
+                          {!cli.installed && cli.autoInstall && (
+                            <div className="text-[10px] text-emerald-400/90 truncate">
+                              S'installe tout seul au 1er lancement
+                            </div>
+                          )}
+                          {!cli.installed && !cli.autoInstall && cli.installHint && (
                             <div className="text-[10px] font-mono text-zinc-500 truncate" title={cli.installHint}>
                               {cli.installHint}
                             </div>

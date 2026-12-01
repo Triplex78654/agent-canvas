@@ -28,7 +28,7 @@ Les mises à jour se font **dans l'app** : elle vérifie toute seule au démarra
 | Claude Code | `npm install -g @anthropic-ai/claude-code` | Abonnement Claude Pro/Max ou clé API |
 | Gemini CLI | `npm install -g @google/gemini-cli` | Compte Google (quota gratuit) |
 | Codex | `npm install -g @openai/codex` | Abonnement ChatGPT ou clé API |
-| Ollama (100 % local) | `winget install Ollama.Ollama` | Aucun (tourne sur ton PC) |
+| Ollama (100 % local, gratuit) | **Automatique** : s'installe tout seul la première fois que tu lances une console Ollama ou DeepSeek (sinon `winget install Ollama.Ollama`) | Aucun (tourne sur ton PC) |
 
 Les commandes `npm` demandent [Node.js](https://nodejs.org) (version LTS). Après l'installation, ouvre une console dans Agent Canvas, lance l'IA une première fois et connecte-toi.
 
@@ -44,6 +44,7 @@ Les commandes `npm` demandent [Node.js](https://nodejs.org) (version LTS). Aprè
 - Les IA peuvent **lire, modifier et supprimer des fichiers** et lancer des commandes dans le dossier où elles tournent. Certaines (mode « auto ») le font sans demander.
 - Mets ton projet sous **git** pour pouvoir annuler ce qu'une IA a cassé, et ne lance jamais d'IA dans un dossier contenant des mots de passe ou des clés.
 - En équipe, une IA transmet sa réponse à la suivante : une erreur peut se propager. Relis avant de valider.
+- Les missions, relais et messages `@all` ne sont envoyés **qu'aux IA**, jamais à une console « System Shell » (PowerShell exécuterait le texte comme des commandes). Si une IA se ferme dans sa console, la mission suivante la relance au lieu d'être tapée dans le terminal.
 - Les jauges de tokens sont une **estimation**, pas ta consommation réelle.
 
 ## Signaler un problème
@@ -63,8 +64,10 @@ npm run dist:win     # crée l'installateur dans release/
 ### Publier une nouvelle version
 
 1. **Une seule fois** : double-clique sur `connexion-github.bat` (installe GitHub CLI si besoin et connecte ce PC à ton compte GitHub).
-2. **À chaque version** : double-clique sur `publier.bat`. Il lance les tests (et s'arrête si l'un échoue), augmente le numéro de version, fabrique l'installateur, enregistre le code sur GitHub et met la release en ligne (avec `latest.yml`).
+2. **À chaque version** : double-clique sur `publier.bat`. Il récupère les dernières modifications de GitHub, lance les tests (et s'arrête si l'un échoue), augmente le numéro de version, enregistre le code sur GitHub et envoie l'étiquette `vX.Y.Z`. **GitHub Actions** (`.github/workflows/release.yml`) refait les tests, fabrique l'installateur sur une machine propre et met la release en ligne (avec `latest.yml`). Suivi : onglet *Actions* du dépôt.
 3. Les utilisateurs reçoivent la nouvelle version tout seuls (vérification au démarrage, toutes les 6 h, ou via le bouton **Mises à jour** de l'app).
+
+Chaque push est vérifié automatiquement (TypeScript, build, tests) par `.github/workflows/ci.yml`.
 
 Organisation du code : `src/App.tsx` (canvas), `src/hooks/` (actions d'équipe, sauvegarde auto), `src/lib/` (fonctions pures testées : texte des terminaux, mise en page, sauvegarde, quotas), `src/components/`, `electron/` (fenêtre, terminaux, mises à jour), `tests/`.
 

@@ -15,7 +15,11 @@ export function stripAnsi(str: string): string {
 export const BLOCKING_DIALOG_RE =
   /do you trust|trust (this|the) (folder|files|project|workspace|directory)|yes, i trust|enter to confirm|press enter to continue|select (a )?login method|sign in with|log ?in to (continue|your)|login required|choose (the|a) (text )?(style|theme)|how would you like to authenticate|would you like to (run the following|make the following edits|make these changes)|do you want to (proceed|make this edit|create)/i;
 /** The CLI is still producing its answer. */
-export const WORKING_RE = /esc to (interrupt|cancel)|thinking\.\.\.|thinking…|working\.\.\.|working…/i;
+export const WORKING_RE =
+  /esc to (interrupt|cancel)|thinking\.\.\.|thinking…|working\.\.\.|working…|pulling (manifest|[0-9a-f]{6,})/i;
+
+/** Ollama downloading a model on its first launch (several GB): the AI is not ready yet. */
+export const MODEL_DOWNLOAD_RE = /pulling (manifest|[0-9a-f]{6,})/i;
 /** Interface chrome that is not part of an answer (input box, hints, footers). */
 export const CHROME_LINE_RE =
   /\? for shortcuts|esc to (interrupt|cancel|dismiss)|ctrl\+|shift\+tab|auto-accept|auto mode|bypass permissions|context left|tokens? (used|left)|for (help|commands)|type your message|^\s*[✻✳✢✶✽]\s|\b\w+(ed|t) for \d+(\.\d+)?\s*(s|m|ms)\b|\bdone \d{1,2}:\d{2}|\d+ tokens\b|update installed|restart to update|\/effort\b|\/model\b|ask codex to do anything|·\s*~\s*(·|$)|no sandbox|^\s*using:?\s+\d+\s+(gemini\.md|agents\.md|mcp|context)/i;

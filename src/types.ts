@@ -130,6 +130,7 @@ export interface PersistedNodeRecord {
   branchName?: string;
   intervalMinutes?: number;
   triggerActive?: boolean;
+  triggerPrompt?: string;
   collabMode?: TeamCollabMode;
 }
 
@@ -201,6 +202,8 @@ export interface DetectedCli {
   binary: string;
   title: string;
   installHint: string | null;
+  /** Installed automatically by the console when missing (Ollama, DeepSeek via Ollama). */
+  autoInstall?: boolean;
   installed: boolean;
   path: string | null;
 }
@@ -231,6 +234,11 @@ export interface AgentCanvasBridge {
   resizePty: (id: string, cols: number, rows: number) => void;
   pausePty: (id: string, paused: boolean) => Promise<boolean>;
   killPty: (id: string) => Promise<{ ok: boolean }>;
+  /** atShellPrompt: an AI console whose CLI exited (or is not installed) and is back on the bare system shell. */
+  /** installing: the console is installing a missing CLI (Ollama) and must not receive a mission yet. */
+  getPtyState?: (
+    id: string
+  ) => Promise<{ exists: boolean; atShellPrompt: boolean; installing?: boolean; status?: AgentStatus; mode?: string }>;
 
   loadCanvasState: () => Promise<StorageLoadResult>;
   saveCanvasState: (state: PersistedCanvasState) => Promise<StorageSaveResult>;

@@ -44,7 +44,8 @@ import { TeamNode } from './components/TeamNode';
 import { OrchestratorNode } from './components/OrchestratorNode';
 import { SummaryNoteNode } from './components/SummaryNoteNode';
 import { WorkspaceNode } from './components/WorkspaceNode';
-import { TriggerNode } from './components/TriggerNode';
+import { DEFAULT_TRIGGER_PROMPT, TriggerNode } from './components/TriggerNode';
+import { resolveTriggerTeamId } from './lib/triggerTarget';
 import { AnimatedCableEdge } from './components/AnimatedCableEdge';
 import { FloatingDock } from './components/FloatingDock';
 import { OnboardingModal, isOnboardingDone } from './components/OnboardingModal';
@@ -87,6 +88,7 @@ import {
   loadUserWebApiKeys,
 } from './services/webAiClient';
 import {
+  acceptsAutomaticPrompts,
   getLatestAgentReply,
   markConsoleStarted,
   wasConsoleStartedInSession,
@@ -111,6 +113,9 @@ import {
 export default function App() {
   const [nodes, setNodes] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  // Latest cables, read by callbacks (e.g. scheduled pipelines) without re-rendering every node.
+  const edgesRef = useRef<Edge[]>([]);
+  edgesRef.current = edges;
   const [customPresets, setCustomPresets] = useState<CanvasPreset[]>([]);
   const [memoryNotes, setMemoryNotes] = useState<string>(DEFAULT_MEMORY_NOTES);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -659,14 +664,14 @@ export default function App() {
             type: 'triggerNode',
             position: item.position,
             width: item.width || 380,
-            height: item.height || 380,
+            height: Math.max(item.height || 460, 460),
             data: {
               label: item.label || 'Pipeline Automatique',
               mode: 'interval',
               intervalMinutes: item.intervalMinutes || 5,
               // Safety: a scheduled pipeline never resumes on its own after a restart.
               active: false,
-              triggerPrompt: 'Vérifie les tests et le statut git.',
+              triggerPrompt: item.triggerPrompt || DEFAULT_TRIGGER_PROMPT,
             },
           });
         }
@@ -1133,13 +1138,13 @@ export default function App() {
       type: 'triggerNode',
       position: { x: 0, y: 0 },
       width: 380,
-      height: 380,
+      height: 460,
       data: {
         label: 'Pipeline Automatique',
         mode: 'interval',
         intervalMinutes: 5,
         active: false,
-        triggerPrompt: 'Vérifie les tests, le typage TypeScript et le statut git.',
+        triggerPrompt: DEFAULT_TRIGGER_PROMPT,
       },
     };
     setNodes((nds) => [...nds, { ...newNode, position: findFreeSpot(nds) }]);
@@ -1319,13 +1324,24 @@ export default function App() {
           ...n,
           data: {
             ...n.data,
-            onFireTrigger: (_triggerId: string, prompt: string) => {
-              const firstTeam = nodes.find((node) => node.type === 'teamNode');
-              if (firstTeam) {
+            onFireTrigger: (triggerId: string, prompt: string) => {
+              // The team the pipeline's cable is plugged into (or the only team of the canvas).
+              const teamId = resolveTriggerTeamId(triggerId, nodes, edgesRef.current);
+              if (teamId) {
                 // Only consoles already running receive it: a timer must never launch agents by itself.
-                handleBroadcastToTeam(firstTeam.id, prompt, false, 'parallel');
+                handleBroadcastToTeam(teamId, prompt, false, 'parallel');
               }
               playCanvasSound('relay');
+            },
+            onUpdateTrigger: (
+              triggerId: string,
+              patch: { triggerPrompt?: string; intervalMinutes?: number }
+            ) => {
+              setNodes((nds) =>
+                nds.map((node) =>
+                  node.id === triggerId ? { ...node, data: { ...node.data, ...patch } } : node
+                )
+              );
             },
             onToggleActive: (triggerId: string, active: boolean) => {
               setNodes((nds) =>
@@ -1737,8 +1753,11 @@ export default function App() {
       setNodes((nds) =>
         nds.map((node) => {
           if (node.type !== 'consoleNode') return node;
+          // "@all" goes to AI consoles only (a system shell would execute the text as commands);
+          // a shell console still receives a prompt when it is targeted explicitly.
           const isMatch =
-            target.kind === 'all' ||
+            (target.kind === 'all' &&
+              acceptsAutomaticPrompts((node.data as unknown as ConsoleNodeData).commandType)) ||
             (target.kind === 'console' && node.id === target.id);
           if (!isMatch) return node;
 

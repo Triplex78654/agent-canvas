@@ -16,6 +16,8 @@ import { playCanvasSound } from '../services/teamCollabBus';
 
 export type TriggerMode = 'interval' | 'manual' | 'file-watch';
 
+export const DEFAULT_TRIGGER_PROMPT = 'Vérifie les tests, le typage TypeScript et le statut git.';
+
 export interface TriggerNodeData extends Record<string, unknown> {
   label: string;
   mode: TriggerMode;
@@ -25,6 +27,8 @@ export interface TriggerNodeData extends Record<string, unknown> {
   triggerPrompt?: string;
   onFireTrigger?: (triggerId: string, prompt: string) => void;
   onToggleActive?: (triggerId: string, active: boolean) => void;
+  /** Saves the prompt / interval chosen on the card (they are kept in canvas-state.json). */
+  onUpdateTrigger?: (triggerId: string, patch: { triggerPrompt?: string; intervalMinutes?: number }) => void;
   onClose?: (triggerId: string) => void;
 }
 
@@ -69,7 +73,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       playCanvasSound('relay');
       trigger.onFireTrigger?.(
         id,
-        trigger.triggerPrompt || 'Exécute la vérification programmée'
+        trigger.triggerPrompt?.trim() || DEFAULT_TRIGGER_PROMPT
       );
       setTimeout(() => setJustFired(false), 2500);
       setSecondsRemaining(customInterval * 60);
@@ -82,7 +86,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
     playCanvasSound('relay');
     trigger.onFireTrigger?.(
       id,
-      trigger.triggerPrompt || 'Vérification manuelle déclenchée'
+      trigger.triggerPrompt?.trim() || DEFAULT_TRIGGER_PROMPT
     );
     setTimeout(() => setJustFired(false), 2500);
   };
@@ -90,6 +94,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   const handleSelectInterval = (mins: number) => {
     setCustomInterval(mins);
     setSecondsRemaining(mins * 60);
+    trigger.onUpdateTrigger?.(id, { intervalMinutes: mins });
   };
 
   const minutes = Math.floor(secondsRemaining / 60);
@@ -173,7 +178,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       </div>
 
       {/* Countdown Display & Controls */}
-      <div className="flex-1 p-4 flex flex-col justify-between space-y-3">
+      <div className="flex-1 min-h-0 overflow-y-auto nowheel p-4 flex flex-col justify-between space-y-3">
         <div className="flex items-center justify-between p-3 rounded-2xl bg-[#14121a] border border-[#24212e]">
           <div>
             <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider block">
@@ -205,6 +210,19 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             )}
           </button>
         </div>
+
+        {/* Message sent to the running AIs of the plugged team at every cycle */}
+        <label className="block">
+          <span className="text-zinc-500 text-[9px] font-mono uppercase tracking-wider">Message envoyé à chaque cycle</span>
+          <textarea
+            value={trigger.triggerPrompt ?? DEFAULT_TRIGGER_PROMPT}
+            onChange={(e) => trigger.onUpdateTrigger?.(id, { triggerPrompt: e.target.value.slice(0, 2000) })}
+            rows={2}
+            className="nodrag nowheel mt-1 w-full resize-none rounded-xl bg-[#14121a] border border-[#2d2a37] px-2.5 py-1.5 text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-amber-500/50 select-text"
+            placeholder={DEFAULT_TRIGGER_PROMPT}
+          />
+          <span className="text-[9px] text-zinc-600">Branche le câble du pipeline sur l'équipe visée.</span>
+        </label>
 
         {/* Interval Selection Chips */}
         <div className="flex items-center justify-between gap-1 text-[10px] font-mono">

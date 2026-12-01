@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import type { Edge, Node } from '@xyflow/react';
 import {
+  acceptsAutomaticPrompts,
   AgentReplyRecord,
   TeamPlanningMember,
   buildProjectPlanningPrompt,
@@ -304,6 +305,8 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           (n) => n.type === 'consoleNode' && n.parentId === teamId
         );
         if (teamMembers.length < 2) return nds;
+        const isAiMember = (n: Node) =>
+          acceptsAutomaticPrompts((n.data as unknown as ConsoleNodeData).commandType);
 
         // Pick source member
         let sourceNode = fromNodeId
@@ -348,7 +351,9 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           | undefined;
         const mode: TeamCollabMode = orchData?.collabMode || 'relay';
 
-        const recipients = teamMembers.filter((m) => m.id !== sourceNode!.id);
+        // Only AI consoles receive the relay (a system shell would execute it as commands).
+        const recipients = teamMembers.filter((m) => m.id !== sourceNode!.id && isAiMember(m));
+        if (recipients.length === 0) return nds;
         for (const target of recipients) {
           const targetData = target.data as unknown as ConsoleNodeData;
           recordInterAgentMessage({
@@ -378,7 +383,8 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           if (
             node.type === 'consoleNode' &&
             node.parentId === teamId &&
-            node.id !== sourceNode!.id
+            node.id !== sourceNode!.id &&
+            isAiMember(node)
           ) {
             markConsoleStarted(node.id, true);
             const relayPrompt = formatTeammateRelayPrompt(
@@ -452,8 +458,11 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           parts
         );
 
-        // Send synthesis to the lead agent (first member)
-        const leadMember = teamMembers[0];
+        // Send synthesis to the lead agent (first AI member; shell output is still included as a part)
+        const leadMember = teamMembers.find((m) =>
+          acceptsAutomaticPrompts((m.data as unknown as ConsoleNodeData).commandType)
+        );
+        if (!leadMember) return nds;
         const leadData = leadMember.data as unknown as ConsoleNodeData;
 
         recordInterAgentMessage({
@@ -772,9 +781,14 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         const mode: TeamCollabMode =
           explicitMode || orchData?.collabMode || 'split';
 
+        // Missions are written for AIs: system shell consoles of the team never receive them.
         const teamConsoles = nds.filter(
-          (n) => n.type === 'consoleNode' && n.parentId === teamId
+          (n) =>
+            n.type === 'consoleNode' &&
+            n.parentId === teamId &&
+            acceptsAutomaticPrompts((n.data as unknown as ConsoleNodeData).commandType)
         );
+        const isTeamAiConsole = (n: Node) => teamConsoles.some((c) => c.id === n.id);
         const targetMembers = autoStartIdle
           ? teamConsoles
           : teamConsoles.filter(
@@ -946,7 +960,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
               };
             }
 
-            if (node.type === 'consoleNode' && node.parentId === teamId) {
+            if (isTeamAiConsole(node)) {
               const cData = node.data as unknown as ConsoleNodeData;
               const isFirst = node.id === firstMemberId;
               if (cData.started || autoStartIdle) {
@@ -989,7 +1003,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
             };
           }
 
-          if (node.type === 'consoleNode' && node.parentId === teamId) {
+          if (isTeamAiConsole(node)) {
             const cData = node.data as unknown as ConsoleNodeData;
             if (cData.started) {
               markConsoleStarted(node.id, true);

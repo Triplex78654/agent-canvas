@@ -26,6 +26,6 @@ mais ça fait peur aux nouveaux utilisateurs.
 3. Une fois accepté, SignPath te donne un *organization id*, un *project slug* et un *token*.
    Ajoute-les dans GitHub → ton dépôt → Settings → Secrets and variables → Actions :
    `SIGNPATH_API_TOKEN` et `SIGNPATH_ORGANIZATION_ID`.
-4. Demande-moi d'activer le build : je déplace `windows-build.yml` dans `.github/workflows/`,
-   j'ajuste les noms donnés par SignPath et j'adapte `publier.bat` pour publier l'installateur signé.
+4. Demande-moi d'activer le build signé : il remplacera `.github/workflows/release.yml` (qui fabrique et publie
+   déjà l'installateur sur GitHub Actions, mais sans signature), avec les noms donnés par SignPath.
 5. Ajoute la politique de signature demandée par SignPath dans le README (texte fourni par SignPath).

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // The bus notifies the UI through window events: a bare EventTarget is enough outside the browser.
 vi.stubGlobal('window', new EventTarget());
 import {
+  acceptsAutomaticPrompts,
   formatTeammateRelayPrompt,
   parseProjectTaskPlan,
   recordInterAgentMessage,
@@ -47,5 +48,14 @@ describe('recordInterAgentMessage', () => {
     recordInterAgentMessage(msg);
     recordInterAgentMessage({ ...msg });
     expect(getTeamInterAgentMessages('t-dedupe')).toHaveLength(1);
+  });
+});
+
+describe('automatic prompts', () => {
+  it('are sent to every AI (free/local ones included) but never to a system shell console', () => {
+    for (const cmd of ['claude', 'codex', 'gemini', 'agy', 'qwen', 'ollama', 'kimi', 'deepseek', 'aider', 'opencode', undefined]) {
+      expect(acceptsAutomaticPrompts(cmd)).toBe(true);
+    }
+    expect(acceptsAutomaticPrompts('shell')).toBe(false);
   });
 });

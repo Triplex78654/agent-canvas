@@ -6,7 +6,11 @@ const { fileURLToPath } = require('url');
 const fs = require('fs');
 const { PtyManager, detectInstalledClis } = require('./ptyManager.cjs');
 
-const ISOLATED_TEST_MODE = process.argv.includes('--visual-test') || process.argv.includes('--smoke-test');
+// Test modes (they click in the interface and start a console by themselves) only exist in development:
+// the installed app ignores these flags.
+const VISUAL_TEST_MODE = !app.isPackaged && process.argv.includes('--visual-test');
+const SMOKE_TEST_MODE = !app.isPackaged && process.argv.includes('--smoke-test');
+const ISOLATED_TEST_MODE = VISUAL_TEST_MODE || SMOKE_TEST_MODE;
 const TEST_DATA_DIR = path.join(os.tmpdir(), `agent-canvas-test-${process.pid}`);
 const ALLOWED_COMMAND_TYPES = new Set([
   'agy', 'claude', 'codex', 'gemini', 'qwen', 'ollama', 'kimi', 'deepseek', 'aider', 'opencode', 'shell',
@@ -179,7 +183,7 @@ function createWindow() {
   });
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
-  if (process.argv.includes('--visual-test')) {
+  if (VISUAL_TEST_MODE) {
     const screenshotPath =
       process.env.TEST_SCREENSHOT_PATH ||
       path.join(TEST_DATA_DIR, 'visual-test.png');
@@ -300,7 +304,7 @@ function createWindow() {
       if (ptyManager) ptyManager.killAll();
       setTimeout(() => app.exit(0), 250);
     });
-  } else if (process.argv.includes('--smoke-test')) {
+  } else if (SMOKE_TEST_MODE) {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
     mainWindow.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
@@ -382,6 +386,13 @@ ipcMain.handle('pty:pause', (event, payload) => {
   if (!isValidSessionId(id) || typeof paused !== 'boolean') return false;
   if (!ptyManager) return false;
   return ptyManager.setPaused(id, paused);
+});
+
+ipcMain.handle('pty:state', (event, payload) => {
+  if (!isTrustedIpc(event)) return { exists: false, atShellPrompt: false };
+  const { id } = payload || {};
+  if (!isValidSessionId(id) || !ptyManager) return { exists: false, atShellPrompt: false };
+  return ptyManager.getSessionState(id);
 });
 
 ipcMain.handle('pty:kill', (event, payload) => {

@@ -1,0 +1,2 @@
+# Windows scripts must keep CRLF line endings (cmd.exe mis-reads labels/goto otherwise).
+*.bat text eol=crlf

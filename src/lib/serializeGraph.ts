@@ -88,6 +88,7 @@ export function serializeGraph(
         label: td.label || 'Pipeline Automatique',
         intervalMinutes: td.intervalMinutes,
         triggerActive: td.active,
+        triggerPrompt: td.triggerPrompt,
       };
     }
 

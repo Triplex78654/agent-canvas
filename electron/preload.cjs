@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('agentCanvasAPI', {
   resizePty: (id, cols, rows) => ipcRenderer.send('pty:resize', { id, cols, rows }),
   pausePty: (id, paused) => ipcRenderer.invoke('pty:pause', { id, paused }),
   killPty: (id) => ipcRenderer.invoke('pty:kill', { id }),
+  getPtyState: (id) => ipcRenderer.invoke('pty:state', { id }),
 
   loadCanvasState: () => ipcRenderer.invoke('storage:load'),
   saveCanvasState: (state) => ipcRenderer.invoke('storage:save', state),

@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'module';
 import os from 'os';
+import fs from 'fs';
+import path from 'path';
 
 const require = createRequire(import.meta.url);
-const { PtyManager, resolveWorkingDirectory } = require('../electron/ptyManager.cjs');
+const { PtyManager, resolveWorkingDirectory, looksLikeShellPrompt, buildSmartStartupCommand, isBinaryOnPath } = require('../electron/ptyManager.cjs');
 
 /** Minimal stand-in for node-pty: lets a test push output and see writes/resizes. */
 function makeFakePty() {
@@ -84,6 +86,134 @@ describe('PtyManager', () => {
     mgr.resizeSession('c1', 100, 30);
     mgr.resizeSession('c1', 120, 30);
     expect(fake.procs[0].resizes).toEqual([[120, 30]]);
+  });
+});
+
+describe('CLI exited back to the system shell', () => {
+  let fake: ReturnType<typeof makeFakePty>;
+  let mgr: any;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fake = makeFakePty();
+    mgr = new PtyManager(() => {}, { ptyBackend: fake });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const launch = (commandType: string) => {
+    mgr.spawnSession('c1', { commandType });
+    fake.procs[0].emitData('PS C:\\Users\\pote> ');
+    vi.advanceTimersByTime(400); // startup command typed
+    vi.advanceTimersByTime(2000); // grace period
+  };
+
+  it('relaunches the AI instead of reusing a console that fell back to PowerShell', () => {
+    // Ollama already installed: a fake executable on the PATH.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ollama-'));
+    fs.writeFileSync(path.join(dir, 'ollama'), '');
+    const savedPath = process.env.PATH;
+    process.env.PATH = `${dir}${path.delimiter}${savedPath}`;
+    try {
+      launch('ollama');
+    } finally {
+      process.env.PATH = savedPath;
+    }
+    expect(mgr.getSessionState('c1').installing).toBe(false);
+    fake.procs[0].emitData('\r\n>>> /bye\r\n');
+    expect(mgr.getSessionState('c1').atShellPrompt).toBe(false);
+    fake.procs[0].emitData('\r\nPS C:\\Users\\pote> ');
+    expect(mgr.getSessionState('c1').atShellPrompt).toBe(true);
+    const res = mgr.spawnSession('c1', { commandType: 'ollama' });
+    expect(res.reused).toBeUndefined();
+    expect(fake.procs).toHaveLength(2);
+    expect(fake.procs[0].killed).toBe(true);
+  });
+
+  it('keeps reusing a console whose AI is still running (free CLIs included)', () => {
+    for (const [cmd, screen] of [
+      ['deepseek', '>>> Send a message (/? for help)'],
+      ['aider', 'architect> '],
+      ['qwen', '│ > Type your message'],
+      ['claude', '❯ '],
+    ]) {
+      fake.procs.length = 0;
+      mgr.killAll();
+      launch(cmd);
+      fake.procs[0].emitData(`\r\n${screen}`);
+      expect(mgr.getSessionState('c1').atShellPrompt).toBe(false);
+      expect(mgr.spawnSession('c1', { commandType: cmd }).reused).toBe(true);
+    }
+  });
+
+  it('never flags a plain shell console', () => {
+    launch('shell');
+    fake.procs[0].emitData('\r\nPS C:\\Users\\pote> ');
+    expect(mgr.getSessionState('c1').atShellPrompt).toBe(false);
+  });
+
+  it('recognises PowerShell, cmd, bash and zsh prompts only', () => {
+    expect(looksLikeShellPrompt('PS C:\\Users\\pote\\projet>')).toBe(true);
+    expect(looksLikeShellPrompt('C:\\Users\\pote>')).toBe(true);
+    expect(looksLikeShellPrompt('pote@pc:~/projet$')).toBe(true);
+    expect(looksLikeShellPrompt('pote@MacBook projet %')).toBe(true);
+    expect(looksLikeShellPrompt('>>>')).toBe(false);
+    expect(looksLikeShellPrompt('>')).toBe(false);
+    expect(looksLikeShellPrompt('❯')).toBe(false);
+    expect(looksLikeShellPrompt('Voici la réponse : utilise a > b')).toBe(false);
+  });
+});
+
+describe('automatic Ollama install', () => {
+  let fake: ReturnType<typeof makeFakePty>;
+  let mgr: any;
+  let savedPath: string | undefined;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fake = makeFakePty();
+    mgr = new PtyManager(() => {}, { ptyBackend: fake });
+    savedPath = process.env.PATH;
+    process.env.PATH = '/dossier/sans/ollama';
+  });
+  afterEach(() => {
+    process.env.PATH = savedPath;
+    vi.useRealTimers();
+  });
+
+  it('installs Ollama when it is missing, then starts the model (Ollama and DeepSeek)', () => {
+    for (const [type, model] of [['ollama', 'qwen2.5-coder'], ['deepseek', 'deepseek-r1']]) {
+      const cmd = buildSmartStartupCommand(type, '');
+      expect(cmd).toMatch(/install/i);
+      expect(cmd).toContain(`ollama run ${model}`);
+    }
+    expect(buildSmartStartupCommand('claude', '')).not.toMatch(/winget install|install\.sh|brew install/);
+  });
+
+  it('blocks missions while installing and releases them when the install is over', () => {
+    mgr.spawnSession('c1', { commandType: 'ollama' });
+    expect(mgr.getSessionState('c1').installing).toBe(true);
+    // The echo of the typed command must not end the install phase.
+    fake.procs[0].emitData(buildSmartStartupCommand('ollama', ''));
+    expect(mgr.getSessionState('c1').installing).toBe(true);
+    fake.procs[0].emitData('\r\n✓ Ollama est installé. Premier lancement…\r\n');
+    expect(mgr.getSessionState('c1').installing).toBe(false);
+  });
+
+  it('reports a failed install as "back on the shell" so nothing is typed there', () => {
+    mgr.spawnSession('c1', { commandType: 'deepseek' });
+    vi.advanceTimersByTime(2500);
+    fake.procs[0].emitData("\r\n✗ Installation d'Ollama impossible ici.\r\nPS C:\\Users\\pote> ");
+    const state = mgr.getSessionState('c1');
+    expect(state.installing).toBe(false);
+    expect(state.atShellPrompt).toBe(true);
+  });
+
+  it('does not install anything for a custom command', () => {
+    mgr.spawnSession('c1', { commandType: 'ollama', customCommand: 'ollama run llama3' });
+    expect(mgr.getSessionState('c1').installing).toBe(false);
+  });
+
+  it('finds executables on the PATH', () => {
+    expect(isBinaryOnPath('node', savedPath)).toBe(true);
+    expect(isBinaryOnPath('ollama-qui-n-existe-pas', savedPath)).toBe(false);
   });
 });
 

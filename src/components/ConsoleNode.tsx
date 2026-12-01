@@ -41,6 +41,7 @@ import {
 import { AGY_MODELS, COMMAND_OPTIONS } from '../data/agentCatalog';
 import {
   BLOCKING_DIALOG_RE,
+  MODEL_DOWNLOAD_RE,
   WORKING_RE,
   cleanReplyText,
   countLetters,
@@ -199,7 +200,11 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           const quietFor = Date.now() - lastOutputAtRef.current;
           if (lastOutputAtRef.current > 0 && quietFor >= 1500 && !WORKING_RE.test(screen)) return 'ready';
           // Busy for too long: send anyway, CLIs queue messages typed while they work.
-          if (Date.now() - startedAt > 3 * 60_000) return 'ready';
+          // Exception: Ollama downloading its model on first launch (can take a long time) — keep waiting.
+          const downloading = MODEL_DOWNLOAD_RE.test(screen);
+          if (downloading) setAttention('Ollama télécharge le modèle (premier lancement) — la mission partira ensuite.');
+          if (!downloading && Date.now() - startedAt > 3 * 60_000) return 'ready';
+          if (Date.now() - startedAt > 45 * 60_000) return 'ready';
         }
         await sleep(250);
       }
@@ -280,10 +285,31 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           }
           // Wait for the CLI to be really ready (no fixed delay: Claude/Gemini can take several seconds,
           // and may first ask a question such as "Do you trust this folder?").
+          // A missing Ollama is being installed in this console (several minutes): wait until it is done,
+          // otherwise the mission would be typed into the installer.
+          const installStartedAt = Date.now();
+          while ((await window.agentCanvasAPI.getPtyState?.(id))?.installing) {
+            if (!nodeDataRef.current.started) return;
+            setAttention("Installation d'Ollama en cours dans la console — la mission partira dès que l'IA sera prête.");
+            if (Date.now() - installStartedAt > 30 * 60_000) {
+              throw new Error("l'installation d'Ollama n'est pas terminée après 30 minutes.");
+            }
+            await sleep(1000);
+          }
           const readiness = await waitForCliReady();
           if (readiness === 'stopped') return;
           if (readiness === 'blocked') {
             throw new Error("la CLI attend toujours une réponse dans la console (question de confiance / connexion).");
+          }
+          // Safety: if the AI CLI has exited (or is not installed), the console is back on PowerShell/bash.
+          // Typing the mission there would run it as a system command, so it is never sent.
+          if (selectedCmdRef.current !== 'shell') {
+            const state = await window.agentCanvasAPI.getPtyState?.(id);
+            if (state?.atShellPrompt) {
+              throw new Error(
+                "l'IA n'est pas lancée dans cette console (elle s'est fermée ou n'est pas installée) : la console est revenue au terminal système, rien n'y a été tapé."
+              );
+            }
           }
           // Start capturing the reply only now, so nothing printed before this prompt leaks into it.
           ptyTurnBufferRef.current = '';

@@ -92,6 +92,15 @@ export function clearCachedWebChatHistory(nodeId: string) {
   webChatHistoryCache.set(nodeId, []);
 }
 
+/**
+ * Team missions, relays, syntheses and "@all" messages are written for AIs. A plain system shell console
+ * must never receive them automatically: PowerShell/bash would try to execute the text as commands.
+ * (A shell console can still be targeted explicitly, one console at a time.)
+ */
+export function acceptsAutomaticPrompts(commandType?: string): boolean {
+  return (commandType || 'claude') !== 'shell';
+}
+
 export function sanitizeTerminalOutputForRelay(rawText: string): string {
   return rawText
     .replace(/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)?/g, '')

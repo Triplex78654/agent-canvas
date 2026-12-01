@@ -3,6 +3,35 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 
 const MAX_PAUSED_BUFFER = 256 * 1024;
+const MAX_HISTORY_BUFFER = 64 * 1024;
+
+/**
+ * A system shell prompt (PowerShell, cmd, bash/zsh). In an AI console it means the AI CLI has exited
+ * (/bye, /exit, crash, not installed) and the console is back on the bare shell: anything typed there
+ * would be executed as a command. AI CLI prompts (Ollama/DeepSeek ">>>", Aider ">", Claude "❯"…) never match.
+ */
+const SHELL_PROMPT_RE =
+  /^(?:PS\s+\S[^\r\n]{0,180}>|[A-Za-z]:\\[^\r\n<>|]{0,180}>|[\w.-]+@[\w.-]+[:\s][^\r\n]{0,180}[$%#]|bash-\d[\d.]*[$#])$/;
+
+function stripAnsi(text) {
+  return String(text || '')
+    .replace(/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)?/g, '')
+    .replace(/\x1B\[[0-?]*[ -/]*[@-~]/g, '')
+    .replace(/\r/g, '\n');
+}
+
+function lastNonEmptyLine(text) {
+  const lines = stripAnsi(text).split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].trim();
+    if (line) return line;
+  }
+  return '';
+}
+
+function looksLikeShellPrompt(line) {
+  return SHELL_PROMPT_RE.test(String(line || '').trim());
+}
 
 function resolveWorkingDirectory(cwd) {
   try {
@@ -78,7 +107,8 @@ const AGENT_CLI_SPECS = {
   ollama: {
     binary: 'ollama',
     cmd: 'ollama run qwen2.5-coder',
-    installHint: 'winget install Ollama.Ollama  (puis: ollama run qwen2.5-coder)',
+    autoInstall: 'ollama',
+    installHint: 'winget install Ollama.Ollama',
     title: 'Ollama Local AI (100% Gratuit & Hors-ligne)',
   },
   kimi: {
@@ -90,7 +120,8 @@ const AGENT_CLI_SPECS = {
   deepseek: {
     binary: 'ollama',
     cmd: 'ollama run deepseek-r1',
-    installHint: 'winget install Ollama.Ollama  (puis: ollama run deepseek-r1)',
+    autoInstall: 'ollama',
+    installHint: 'winget install Ollama.Ollama',
     title: 'DeepSeek R1 Local via Ollama (100% Gratuit)',
   },
   aider: {
@@ -114,6 +145,58 @@ const AGENT_CLI_SPECS = {
 };
 
 /**
+ * Messages printed once an automatic install is over. They are assembled at run time by the shell
+ * (string concatenation) so the echo of the typed command never matches them.
+ */
+const INSTALL_FINISHED_RE = /Ollama est install[ée]|Installation d'Ollama impossible/;
+
+/**
+ * Ollama (free, local) is installed automatically when a console needs it and it is missing:
+ * winget on Windows, Homebrew on macOS, the official script on Linux. Everything happens in the
+ * console, in front of the user, then the model starts (first launch downloads it).
+ */
+function buildOllamaInstallCommand(runCmd, isWin, platform) {
+  if (isWin) {
+    const ensureServer =
+      "try { Invoke-RestMethod http://127.0.0.1:11434/api/version -TimeoutSec 2 | Out-Null } catch { Start-Process ollama -ArgumentList 'serve' -WindowStyle Hidden; Start-Sleep -Seconds 3 }";
+    return (
+      `if (Get-Command ollama -ErrorAction SilentlyContinue) { ${runCmd} } else { ` +
+      `Write-Host ("● Ollama n'est pas encore installé : installation automatique en cours " + "(gratuit, officiel, quelques minutes)...") -ForegroundColor Yellow; ` +
+      `if (Get-Command winget -ErrorAction SilentlyContinue) { winget install --id Ollama.Ollama -e --silent --accept-package-agreements --accept-source-agreements }; ` +
+      `if (Get-Command ollama -ErrorAction SilentlyContinue) { Write-Host ("✓ Ollama est " + "installé. Premier lancement : le modèle se télécharge (quelques Go)...") -ForegroundColor Green; ${ensureServer}; ${runCmd} } ` +
+      `else { Write-Host ("✗ Installation d'Ollama " + "impossible ici. Installe-le depuis https://ollama.com/download puis relance la console.") -ForegroundColor Red } }`
+    );
+  }
+  const installer =
+    platform === 'darwin'
+      ? 'if command -v brew >/dev/null 2>&1; then brew install ollama; fi'
+      : 'curl -fsSL https://ollama.com/install.sh | sh';
+  return (
+    `if command -v ollama >/dev/null 2>&1; then ${runCmd}; else ` +
+    `printf "\\033[33m● Ollama n'est pas encore installé : installation automatique en cours (gratuit, officiel)...\\033[0m\\n"; ${installer}; ` +
+    `if command -v ollama >/dev/null 2>&1; then printf "\\033[32m✓ Ollama est %s\\033[0m\\n" "installé. Premier lancement : le modèle se télécharge (quelques Go)..."; ` +
+    `(curl -s http://127.0.0.1:11434/api/version >/dev/null 2>&1 || (ollama serve >/dev/null 2>&1 &)); sleep 3; ${runCmd}; ` +
+    `else printf "\\033[31m✗ Installation d'Ollama %s\\033[0m\\n" "impossible ici. Installe-le depuis https://ollama.com/download puis relance la console."; fi; fi`
+  );
+}
+
+/** Whether an executable is reachable through the given PATH (used to know if an install is about to run). */
+function isBinaryOnPath(binary, pathValue) {
+  if (!binary) return false;
+  const isWin = os.platform() === 'win32';
+  const exts = isWin ? ['.exe', '.cmd', '.bat', ''] : [''];
+  const dirs = String(pathValue || '').split(isWin ? ';' : ':').filter(Boolean);
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      try {
+        if (fs.statSync(require('path').join(dir, binary + ext)).isFile()) return true;
+      } catch (_) {}
+    }
+  }
+  return false;
+}
+
+/**
  * Builds a shell startup command that checks if the CLI tool is installed,
  * runs it if found, or displays a clean installation helper if missing.
  */
@@ -126,6 +209,9 @@ function buildSmartStartupCommand(commandType, customCommand) {
   if (!spec || !spec.cmd) return null;
 
   const isWin = os.platform() === 'win32';
+  if (spec.autoInstall === 'ollama') {
+    return buildOllamaInstallCommand(spec.cmd, isWin, os.platform());
+  }
   if (isWin) {
     return `if (Get-Command ${spec.binary} -ErrorAction SilentlyContinue) { ${spec.cmd} } else { Write-Host "● ${spec.title}" -ForegroundColor Yellow; Write-Host "  L'outil '${spec.binary}' n'est pas encore installé sur cette machine." -ForegroundColor Gray; Write-Host "  ↳ Commande d'installation gratuite : " -NoNewline -ForegroundColor Cyan; Write-Host "${spec.installHint}" -ForegroundColor White }`;
   }
@@ -164,7 +250,8 @@ class PtyManager {
     const cwd = resolveWorkingDirectory(requestedCwd);
 
     const existing = this.sessions.get(id);
-    if (existing && !forceRestart && existing.commandType === commandType) {
+    // An AI console whose CLI has exited is back on the bare shell: relaunch the CLI instead of reusing it.
+    if (existing && !forceRestart && existing.commandType === commandType && !this.isAtShellPrompt(id)) {
       this.resizeSession(id, cols, rows);
       // Only replay history when a freshly mounted terminal needs it (never when sending a prompt).
       if (replayHistory && existing.historyBuffer) {
@@ -194,6 +281,12 @@ class PtyManager {
     const pathSep = os.platform() === 'win32' ? ';' : ':';
     const currentPath = process.env.PATH || process.env.Path || '';
     const enrichedPath = [...extraPaths, currentPath].join(pathSep);
+
+    // A missing Ollama is going to be installed in the console: no mission may be typed meanwhile.
+    const spec = AGENT_CLI_SPECS[commandType];
+    const willInstall = Boolean(
+      startupCmd && spec?.autoInstall && !(customCommand && customCommand.trim()) && !isBinaryOnPath(spec.binary, enrichedPath)
+    );
 
     const env = {
       ...process.env,
@@ -225,13 +318,18 @@ class PtyManager {
           buffer: '',
           historyBuffer: '',
           pausedBuffer: '',
+          startupSentAt: 0,
+          installing: willInstall,
           cols,
           rows,
         };
 
         ptyProcess.onData((data) => {
           if (this.sessions.get(id) !== session) return;
-          session.historyBuffer = (session.historyBuffer + data).slice(-65536);
+          session.historyBuffer = (session.historyBuffer + data).slice(-MAX_HISTORY_BUFFER);
+          if (session.installing && INSTALL_FINISHED_RE.test(stripAnsi(session.historyBuffer.slice(-4096)))) {
+            session.installing = false;
+          }
           if (session.paused) {
             session.pausedBuffer = (session.pausedBuffer + data).slice(-MAX_PAUSED_BUFFER);
             return;
@@ -253,8 +351,10 @@ class PtyManager {
 
         if (startupCmd) {
           setTimeout(() => {
-            if (this.sessions.has(id)) {
+            if (this.sessions.get(id) === session) {
               const lineEnding = os.platform() === 'win32' ? '\r\n' : '\n';
+              session.startupSentAt = Date.now();
+              session.statusBuffer = '';
               ptyProcess.write(`${startupCmd}${lineEnding}`);
             }
           }, 350);
@@ -266,10 +366,10 @@ class PtyManager {
       }
     }
 
-    return this.spawnFallbackSession(id, { shell, commandType, startupCmd, cwd, env });
+    return this.spawnFallbackSession(id, { shell, commandType, startupCmd, cwd, env, willInstall });
   }
 
-  spawnFallbackSession(id, { shell, commandType, startupCmd, cwd, env }) {
+  spawnFallbackSession(id, { shell, commandType, startupCmd, cwd, env, willInstall = false }) {
     const isWin = os.platform() === 'win32';
     const shellArgs = isWin
       ? ['-NoLogo', '-NoExit', '-Command', '-']
@@ -291,7 +391,10 @@ class PtyManager {
       status: 'idle',
       statusBuffer: '',
       lineBuffer: '',
+      historyBuffer: '',
       pausedBuffer: '',
+      startupSentAt: 0,
+      installing: willInstall,
     };
 
     const banner =
@@ -309,6 +412,10 @@ class PtyManager {
       const raw = chunk.toString('utf8');
       const normalized = raw.replace(/\r?\n/g, '\r\n');
       const formatted = isError ? `\x1b[38;2;239;68;68m${normalized}\x1b[0m` : normalized;
+      session.historyBuffer = (session.historyBuffer + formatted).slice(-MAX_HISTORY_BUFFER);
+      if (session.installing && INSTALL_FINISHED_RE.test(stripAnsi(session.historyBuffer.slice(-4096)))) {
+        session.installing = false;
+      }
       if (session.paused) {
         session.pausedBuffer = (session.pausedBuffer + formatted).slice(-MAX_PAUSED_BUFFER);
         return;
@@ -338,7 +445,9 @@ class PtyManager {
 
     if (startupCmd) {
       setTimeout(() => {
-        if (this.sessions.has(id)) {
+        if (this.sessions.get(id) === session) {
+          session.startupSentAt = Date.now();
+          session.statusBuffer = '';
           this.writeToSession(id, `${startupCmd}\r`);
         }
       }, 300);
@@ -370,6 +479,30 @@ class PtyManager {
       this.setStatus(id, 'waiting');
       this.sendToRenderer('pty:prompt', { id });
     }
+  }
+
+  /**
+   * True when an AI console (any CLI, free/local ones included) is back on the system shell prompt,
+   * i.e. its CLI has exited or is not installed. Plain "shell" consoles are never reported.
+   */
+  isAtShellPrompt(id) {
+    const session = this.sessions.get(id);
+    if (!session || session.commandType === 'shell' || !session.startupSentAt) return false;
+    // Grace period: right after launch the shell still redraws its own prompt while echoing the command.
+    if (Date.now() - session.startupSentAt < 1500) return false;
+    return looksLikeShellPrompt(lastNonEmptyLine(session.statusBuffer || ''));
+  }
+
+  getSessionState(id) {
+    const session = this.sessions.get(id);
+    if (!session) return { exists: false, atShellPrompt: false, installing: false };
+    return {
+      exists: true,
+      atShellPrompt: !session.installing && this.isAtShellPrompt(id),
+      installing: Boolean(session.installing),
+      status: session.status,
+      mode: session.mode,
+    };
   }
 
   writeToSession(id, data) {
@@ -498,6 +631,7 @@ function detectInstalledClis() {
               binary: spec.binary,
               title: spec.title,
               installHint: spec.installHint,
+              autoInstall: Boolean(spec.autoInstall),
               installed: found,
               path: found ? String(stdout).split(/\r?\n/)[0].trim() : null,
             });
@@ -507,4 +641,11 @@ function detectInstalledClis() {
   );
 }
 
-module.exports = { PtyManager, detectInstalledClis, resolveWorkingDirectory, buildSmartStartupCommand };
+module.exports = {
+  PtyManager,
+  detectInstalledClis,
+  resolveWorkingDirectory,
+  buildSmartStartupCommand,
+  looksLikeShellPrompt,
+  isBinaryOnPath,
+};

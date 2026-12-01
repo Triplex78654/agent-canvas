@@ -7,3 +7,16 @@ _backup-avant-corrections/
 *.log
 *.result
 *.lnk
+
+# Secrets: never published (publier.bat commits the whole folder)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.cer
+*.crt
+*.secret
+secrets/

@@ -1,0 +1,41 @@
+# Publishes a new version of the Windows app when a "v*" tag is pushed (publier.bat does it).
+# The installer is built on GitHub's clean machines (not on a personal PC), after the tests,
+# and uploaded with latest.yml: installed apps pick it up through the "Mises à jour" button.
+name: Release Windows
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Version du tag = version de package.json
+        shell: bash
+        run: |
+          PKG="v$(node -p "require('./package.json').version")"
+          if [ "$PKG" != "$GITHUB_REF_NAME" ]; then
+            echo "Le tag $GITHUB_REF_NAME ne correspond pas à package.json ($PKG)"; exit 1
+          fi
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Fabriquer et publier l'installateur
+        run: npm run release:win
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
