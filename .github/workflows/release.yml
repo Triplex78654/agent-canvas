@@ -25,7 +25,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -48,13 +48,22 @@ jobs:
     if: needs.check.outputs.publish == 'true'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
+
+      - name: Créer l'étiquette de la version (v${{ needs.check.outputs.version }})
+        shell: bash
+        run: |
+          TAG="v${{ needs.check.outputs.version }}"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "$TAG"
+          fi
 
       - name: Fabriquer et publier l'installateur
         run: npm run release:win
