@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme } = require('electron');
 const path = require('path');
 const os = require('os');
 const { fileURLToPath } = require('url');
@@ -642,6 +642,8 @@ if (!hasSingleInstanceLock) {
 
 app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
+  // The system's glass is light or dark like the app: the interface is always dark.
+  nativeTheme.themeSource = 'dark';
   createWindow();
   setupAutoUpdates();
 

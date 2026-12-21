@@ -82,7 +82,17 @@ npm run test:desktop  # drives the real app
 npm run dist:win   # Windows installer in release/
 ```
 
-Built with Electron, React, TypeScript, Vite, Tailwind, React Flow, xterm.js and node-pty. Bugs and ideas: [open an issue](https://github.com/Triplex78654/agent-canvas/issues).
+### Rust version (preview)
+
+`src-tauri/` holds the same app with its engine rewritten in Rust (Tauri). It needs [Rust](https://rustup.rs).
+
+```bash
+npm run rust:dev
+npm run test:rust
+npm run rust:build
+```
+
+Built with Electron, Rust (Tauri), React, TypeScript, Vite, Tailwind, React Flow, xterm.js and node-pty. Bugs and ideas: [open an issue](https://github.com/Triplex78654/agent-canvas/issues).
 
 ## License
 

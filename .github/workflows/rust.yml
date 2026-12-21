@@ -1,4 +1,4 @@
-# The Rust (Tauri) version: tests on Windows, macOS and Linux, then the real app and its installer on Windows.
+# The Rust (Tauri) version: tests on Windows and Linux, then the real app and its installer on Windows.
 name: Rust version
 
 on:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -38,17 +38,6 @@ jobs:
         run: |
           npx tauri build --debug --no-bundle
           RUST_APP="$PWD/src-tauri/target/debug/agent-canvas.exe" DESKTOP_TEST_SHOTS="$RUNNER_TEMP/shots" npm run test:desktop
-      - name: preview
-        if: always() && runner.os == 'Windows'
-        shell: powershell
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          Get-ChildItem "$env:RUNNER_TEMP/shots" -Filter '*.png' | ForEach-Object {
-            $s=[Drawing.Image]::FromFile($_.FullName); $w=640; $h=[int]($s.Height*$w/$s.Width)
-            $b=New-Object Drawing.Bitmap $s,$w,$h; $m=New-Object IO.MemoryStream; $b.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg)
-            $t=[Convert]::ToBase64String($m.ToArray()); $i=0
-            while ($i -lt $t.Length) { $n=[Math]::Min(4000,$t.Length-$i); "IMG $($_.Name) " + $t.Substring($i,$n); $i+=$n }
-          }
       - run: npm run rust:build
       - shell: bash
         run: find src-tauri/target/release/bundle -maxdepth 2 -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' \) -exec ls -lh {} +

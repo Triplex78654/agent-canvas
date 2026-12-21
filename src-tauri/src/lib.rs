@@ -279,6 +279,8 @@ pub fn run() {
                 .title("Agent Canvas")
                 .inner_size(1460.0, 920.0)
                 .min_inner_size(960.0, 640.0)
+                // The system's glass is light or dark like the window: the interface is always dark.
+                .theme(Some(tauri::Theme::Dark))
                 .transparent(desktop_glass_supported())
                 .disable_drag_drop_handler()
                 .on_navigation(is_own_page);
