@@ -20,7 +20,7 @@ npm test
 | Folder | Content |
 |---|---|
 | `src/App.tsx` | The canvas |
-| `src/hooks/useTeamActions.ts` | Team modes: split, relay, debate, parallel, gate |
+| `src/hooks/useTeamActions.ts` | Team modes: split, relay, match, review, debate, parallel |
 | `src/services/teamCollabBus.ts` | Task splitting, relay prompts, messages between AIs |
 | `src/lib/` | Small pure functions, each with a test |
 | `packages/agent-terminal-text/` | Reading CLI output, usable on its own |

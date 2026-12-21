@@ -1,6 +1,7 @@
 const os = require('os');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const { sessionCommand } = require('./claudeSessions.cjs');
 
 const MAX_PAUSED_BUFFER = 256 * 1024;
 const MAX_HISTORY_BUFFER = 64 * 1024;
@@ -213,13 +214,14 @@ function isBinaryOnPath(binary, pathValue) {
  * Builds a shell startup command that checks if the CLI tool is installed,
  * runs it if found, or displays a clean installation helper if missing.
  */
-function buildSmartStartupCommand(commandType, customCommand) {
+function buildSmartStartupCommand(commandType, customCommand, session) {
   if (customCommand && customCommand.trim()) {
     return customCommand.trim();
   }
 
-  const spec = AGENT_CLI_SPECS[commandType];
-  if (!spec || !spec.cmd) return null;
+  const known = AGENT_CLI_SPECS[commandType];
+  if (!known || !known.cmd) return null;
+  const spec = { ...known, cmd: sessionCommand(commandType, session) || known.cmd };
 
   const isWin = os.platform() === 'win32';
   if (spec.autoInstall === 'ollama') {
@@ -282,7 +284,7 @@ class PtyManager {
     this.killSession(id);
 
     const { shell, args } = getDefaultShell();
-    const startupCmd = buildSmartStartupCommand(commandType, customCommand);
+    const startupCmd = buildSmartStartupCommand(commandType, customCommand, options);
 
     const home = os.homedir();
     const extraPaths =

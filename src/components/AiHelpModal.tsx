@@ -8,16 +8,13 @@ import {
   Copy,
   Check,
   ExternalLink,
-  Key,
-  Monitor,
-  Globe,
   LifeBuoy,
   AlertCircle,
   Zap,
 } from 'lucide-react';
 import { AgentCommandType } from '../types';
 import { COMMAND_OPTIONS } from './ConsoleNode';
-import { AI_HELP_CATALOG, COMMON_WEB_COMMANDS } from '../data/aiHelpCatalog';
+import { AI_HELP_CATALOG } from '../data/aiHelpCatalog';
 
 interface AiHelpModalProps {
   isOpen: boolean;
@@ -26,19 +23,17 @@ interface AiHelpModalProps {
   targetConsoleLabel?: string;
   onClose: () => void;
   onRunInConsole?: (consoleId: string, textToRun: string) => void;
-  onOpenApiKeys: () => void;
   onOpenSupport: (prefillContext?: string) => void;
   onOpenTutorial: () => void;
 }
 
 export const AiHelpModal: React.FC<AiHelpModalProps> = ({
   isOpen,
-  initialAgent = 'gemini',
+  initialAgent = 'claude',
   targetConsoleId,
   targetConsoleLabel,
   onClose,
   onRunInConsole,
-  onOpenApiKeys,
   onOpenSupport,
   onOpenTutorial,
 }) => {
@@ -54,10 +49,9 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
 
   if (!isOpen) return null;
 
-  const guide = AI_HELP_CATALOG[selectedAgent] || AI_HELP_CATALOG.gemini;
+  const guide = AI_HELP_CATALOG[selectedAgent] || AI_HELP_CATALOG.claude;
   const optionSpec =
     COMMAND_OPTIONS.find((o) => o.id === selectedAgent) || COMMAND_OPTIONS[0];
-  const isDesktopApp = Boolean(window.agentCanvasAPI);
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -113,7 +107,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
               }}
               className="px-2.5 py-1.5 rounded-xl bg-[#14121a] hover:bg-zinc-800 text-amber-300 border border-amber-500/30 text-xs font-medium transition-colors"
             >
-              🎓 Lancer le Tuto Interactif
+              Lancer le Tuto Interactif
             </button>
             <button
               type="button"
@@ -162,8 +156,6 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                     className={`text-[8px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
                       item.tier === 'local-free'
                         ? 'bg-emerald-500/20 text-emerald-300'
-                        : item.tier === 'freemium'
-                        ? 'bg-sky-500/20 text-sky-300'
                         : item.tier === 'sub'
                         ? 'bg-amber-500/20 text-amber-300'
                         : 'bg-zinc-800 text-zinc-300'
@@ -171,8 +163,6 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                   >
                     {item.tier === 'local-free'
                       ? '0€ PC'
-                      : item.tier === 'freemium'
-                      ? 'GRATUIT'
                       : item.tier === 'sub'
                       ? 'ABO'
                       : 'API'}
@@ -218,17 +208,6 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                       <span>{guide.freeKeyLabel || 'Obtenir une clé'}</span>
                     </a>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenApiKeys();
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1c1a22] hover:bg-zinc-800 text-zinc-200 border border-[#2d2a37] text-xs font-medium transition-colors"
-                  >
-                    <Key className="w-3.5 h-3.5 text-[#ff6a3d]" />
-                    <span>Coller ma clé API</span>
-                  </button>
                 </div>
               </div>
 
@@ -252,65 +231,19 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
               </div>
 
               <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-200">
-                <strong>💰 Tarif / Accès :</strong> {guide.costSummary}
+                <strong>Tarif / Accès :</strong> {guide.costSummary}
               </div>
             </div>
 
-            {/* How to Setup (Web vs Desktop) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div
-                className={`p-3.5 rounded-2xl border space-y-2 ${
-                  !isDesktopApp
-                    ? 'bg-[#14121a] border-[#ff6a3d]/50'
-                    : 'bg-[#14121a]/70 border-[#2d2a37]'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-[#ff6a3d]" />
-                    <span>Comment l’utiliser sur le Web (Cloudflare)</span>
-                  </span>
-                  {!isDesktopApp && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#ff6a3d]/20 text-[#ff6a3d] font-semibold">
-                      Ton mode actuel
-                    </span>
-                  )}
-                </div>
-                <ol className="space-y-1.5 text-[11px] text-zinc-300 list-decimal list-inside">
-                  {guide.webSetupSteps.map((step, idx) => (
-                    <li key={idx} className="leading-relaxed">
-                      {step}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              <div
-                className={`p-3.5 rounded-2xl border space-y-2 ${
-                  isDesktopApp
-                    ? 'bg-[#14121a] border-[#ff6a3d]/50'
-                    : 'bg-[#14121a]/70 border-[#2d2a37]'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5">
-                    <Monitor className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Comment l’utiliser sur l’App PC (Electron)</span>
-                  </span>
-                  {isDesktopApp && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-semibold">
-                      Ton mode actuel
-                    </span>
-                  )}
-                </div>
-                <ol className="space-y-1.5 text-[11px] text-zinc-300 list-decimal list-inside">
-                  {guide.desktopSetupSteps.map((step, idx) => (
-                    <li key={idx} className="leading-relaxed">
-                      {step}
-                    </li>
-                  ))}
-                </ol>
-              </div>
+            <div className="p-3.5 rounded-2xl bg-[#14121a] border border-[#2d2a37] space-y-2">
+              <h4 className="text-xs font-semibold text-zinc-100">Pour commencer</h4>
+              <ol className="space-y-1.5 text-[12px] text-zinc-300 list-decimal list-inside">
+                {guide.desktopSetupSteps.map((step, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    {step.replace(/^\d+\. /, '')}
+                  </li>
+                ))}
+              </ol>
             </div>
 
             {/* Terminal Commands Section */}
@@ -328,7 +261,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {[...guide.commands, ...COMMON_WEB_COMMANDS.filter((c) => !guide.commands.some((g) => g.command === c.command))].map(
+                {guide.commands.map(
                   (cmd, idx) => (
                     <div
                       key={idx}
@@ -339,16 +272,6 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                           <code className="px-2 py-0.5 rounded bg-[#1c1a22] border border-[#2d2a37] text-xs font-mono text-[#ff6a3d] font-semibold">
                             {cmd.command}
                           </code>
-                          {cmd.mode === 'web' && (
-                            <span className="text-[9px] px-1 rounded bg-sky-500/15 text-sky-300">
-                              Web
-                            </span>
-                          )}
-                          {cmd.mode === 'desktop' && (
-                            <span className="text-[9px] px-1 rounded bg-violet-500/15 text-violet-300">
-                              PC
-                            </span>
-                          )}
                         </div>
                         <p className="text-[11px] text-zinc-400 mt-1">
                           {cmd.description}

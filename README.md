@@ -8,7 +8,7 @@
 
 An infinite canvas to run **several command-line AIs at the same time** (Claude Code, Codex, Gemini CLI, Antigravity, Ollama, Qwen, Aider, OpenCode…), group them into teams and make them work together.
 
-![Choosing a relay, writing a team mission and moving around the canvas](docs/demo.gif)
+![Choosing the match mode and writing one mission for two AIs](docs/demo.gif)
 
 > The interface is currently in French. An English version is the most useful thing you could help with: see [CONTRIBUTING](CONTRIBUTING.md).
 
@@ -21,15 +21,17 @@ An infinite canvas to run **several command-line AIs at the same time** (Claude 
 |---|---|
 | Split | A lead AI divides the mission, each AI does its part, then the results are assembled |
 | Relay | The first AI's answer is passed to the second, and so on |
-| Debate | The AIs challenge each other's answers |
-| Parallel | Every AI gets the same mission |
-| Gate | A security review before the work is accepted |
+| Match | Every AI does the same task in its own copy of the project. Compare the changes side by side and keep the best |
+| Review | One AI codes, another reads the changes, runs the tests and asks for corrections (two rounds at most) |
+| Debate, Parallel | The AIs challenge each other, or simply all get the same mission |
 
-- **Workspace**: pick your project folder. Consoles start there and the panel shows its real git status.
+- **Project**: pick your project folder. Consoles start there and the panel shows its real git status.
 - **Command bar**: type `@` to message one AI, a team or everyone.
 - **One folder per AI** (optional): each AI works in its own git worktree. Read its changes, then merge or delete them.
 - **Three themes**: black and white glass, see-through glass that blurs your desktop (Windows 11, macOS), or classic.
-- **Autosave**: the canvas is restored at the next start, and no AI restarts by itself.
+- **Pick up where you left off**: the canvas is restored at the next start. No AI restarts by itself, and one click resumes the conversation (Claude Code, Codex, OpenCode).
+- **Notifications** when an AI has finished or is waiting for you while you do something else.
+- **Real usage**: the tokens shown for Claude Code are read from its own session files.
 
 Agent Canvas contains **no AI** and gives no free access to any: it drives the tools already installed on your PC, with **your** accounts and quotas.
 
@@ -54,8 +56,8 @@ The `npm` commands need [Node.js](https://nodejs.org) LTS.
 
 ## First mission
 
-1. Click **Workspace** and choose your project folder.
-2. Create two consoles (**New console**), choose an AI for each, select both and click **Group**.
+1. Click **Projet** and choose your project folder.
+2. Create two consoles (**Nouvelle console**), choose an AI for each, select both and click **Grouper**.
 3. In the orchestrator, choose a mode, write your mission and start it.
 4. In a new folder, some AIs first ask whether you trust it. Answer in the console and the mission continues.
 
@@ -65,7 +67,7 @@ The `npm` commands need [Node.js](https://nodejs.org) LTS.
 - Keep your project under **git**, and never start an AI in a folder that holds passwords or keys.
 - In a team, one AI's mistake can be passed to the next. Review the result before accepting it.
 - Missions, relays and `@all` messages are sent **only to AIs**, never to a plain shell console, which would run the text as commands.
-- Token gauges are **estimates**, not your real usage.
+- A match runs the same task several times, so it uses the quota of every AI in it.
 
 ## Reuse the terminal reader
 
@@ -84,7 +86,7 @@ npm run dist:win   # Windows installer in release/
 
 ### Rust version (preview)
 
-`src-tauri/` holds the same app with its engine rewritten in Rust (Tauri). It needs [Rust](https://rustup.rs).
+`src-tauri/` holds the same app with its engine rewritten in Rust (Tauri): the installer is about 3 MB instead of 130 MB. Test builds are published as [pre-releases](https://github.com/Triplex78654/agent-canvas/releases) and do not update by themselves. Building it needs [Rust](https://rustup.rs).
 
 ```bash
 npm run rust:dev

@@ -96,7 +96,7 @@ fn ollama_line(run: &str, windows: bool) -> String {
 }
 
 /// The line typed in the shell: the user's own command, or the AI when it is installed, or how to install it.
-pub fn startup_line(id: &str, custom: &str, windows: bool) -> Option<String> {
+pub fn startup_line(id: &str, custom: &str, session: Option<&str>, windows: bool) -> Option<String> {
     let custom = custom.trim();
     if !custom.is_empty() {
         return Some(custom.to_string());
@@ -105,15 +105,16 @@ pub fn startup_line(id: &str, custom: &str, windows: bool) -> Option<String> {
     if a.auto_install {
         return Some(ollama_line(a.cmd, windows));
     }
+    let cmd = session.unwrap_or(a.cmd);
     Some(if windows {
         format!(
             "if (Get-Command {} -ErrorAction SilentlyContinue) {{ {} }} else {{ Write-Host '{} : pas encore installé.' -ForegroundColor Yellow; Write-Host 'Pour l''installer : {}' }}",
-            a.binary, a.cmd, a.title, a.install_hint
+            a.binary, cmd, a.title, a.install_hint
         )
     } else {
         format!(
             "if command -v {} >/dev/null 2>&1; then {}; else printf '%s\\n' '{} : pas encore installé.' 'Installation : {}'; fi",
-            a.binary, a.cmd, a.title, a.install_hint
+            a.binary, cmd, a.title, a.install_hint
         )
     })
 }
@@ -126,13 +127,13 @@ mod tests {
     fn the_typed_line_never_contains_the_markers() {
         for a in AGENTS {
             for windows in [true, false] {
-                let line = with_exit_marker(&startup_line(a.id, "", windows).unwrap(), windows);
+                let line = with_exit_marker(&startup_line(a.id, "", None, windows).unwrap(), windows);
                 assert!(!line.contains(EXIT_MARKER));
                 assert!(INSTALL_FINISHED.iter().all(|m| !line.contains(m)), "{line}");
                 assert!(!line.contains('\n'));
             }
         }
-        assert_eq!(startup_line("claude", "  claude --resume ", true).unwrap(), "claude --resume");
-        assert!(startup_line("shell", "", true).is_none());
+        assert_eq!(startup_line("claude", "  claude --resume ", None, true).unwrap(), "claude --resume");
+        assert!(startup_line("shell", "", None, true).is_none());
     }
 }

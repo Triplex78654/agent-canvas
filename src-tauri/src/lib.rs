@@ -1,6 +1,7 @@
 mod agents;
 mod git;
 mod pty;
+mod sessions;
 mod storage;
 mod worktrees;
 
@@ -11,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_notification::NotificationExt;
 
 /// The system can blur what is behind the window: Windows 11 22H2 or later, and macOS.
 fn desktop_glass_supported() -> bool {
@@ -76,13 +78,25 @@ struct SpawnOptions {
     rows: u16,
     cwd: Option<String>,
     separate_folder: bool,
-    label: String,
+    folder: Option<Folder>,
     replay_history: bool,
+    session_id: Option<String>,
+    resume: bool,
+}
+
+/// The console whose separate folder is used: an AI that reviews another one's work shares its folder.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Folder {
+    id: String,
+    command_type: String,
+    #[serde(default)]
+    label: String,
 }
 
 impl Default for SpawnOptions {
     fn default() -> Self {
-        Self { command_type: "claude".into(), custom_command: String::new(), cols: 80, rows: 24, cwd: None, separate_folder: false, label: String::new(), replay_history: false }
+        Self { command_type: "claude".into(), custom_command: String::new(), cols: 80, rows: 24, cwd: None, separate_folder: false, folder: None, replay_history: false, session_id: None, resume: false }
     }
 }
 
@@ -105,13 +119,20 @@ async fn pty_spawn(app: AppHandle, pty: State<'_, PtyManager>, id: String, optio
             };
             if options.separate_folder && options.cwd.is_some() && options.command_type != "shell" {
                 // Never falls back to the shared folder: the user asked for the AIs to be kept apart.
-                cwd = worktrees::prepare(&storage::worktrees_dir(&app)?, &cwd, &id, &options.command_type, &options.label)?.0;
+                let own = Folder { id: id.clone(), command_type: options.command_type.clone(), label: String::new() };
+                let owner = options.folder.as_ref().unwrap_or(&own);
+                valid_id(&owner.id)?;
+                if !agents::is_known(&owner.command_type) {
+                    return Err("IA inconnue.".into());
+                }
+                cwd = worktrees::prepare(&storage::worktrees_dir(&app)?, &cwd, &owner.id, &owner.command_type, &owner.label)?.0;
             }
             let reused = pty.spawn(
                 &id,
                 SpawnRequest {
                     command_type: &options.command_type,
                     custom_command: &options.custom_command,
+                    session_command: sessions::command(&options.command_type, options.session_id.as_deref(), options.resume, &sessions::projects_dir()),
                     cwd: &cwd,
                     cols: options.cols.clamp(20, 500),
                     rows: options.rows.clamp(5, 300),
@@ -213,6 +234,17 @@ async fn agent_folders(app: AppHandle, action: String, project_path: String, bra
 }
 
 #[tauri::command(async)]
+fn claude_usage(session_id: String) -> Option<sessions::Usage> {
+    sessions::usage(&session_id, &sessions::projects_dir())
+}
+
+#[tauri::command]
+fn notify(app: AppHandle, title: String, body: String) -> bool {
+    let short = |text: String, max| text.chars().take(max).collect::<String>();
+    app.notification().builder().title(short(title, 120)).body(short(body, 300)).show().is_ok()
+}
+
+#[tauri::command(async)]
 fn detect_clis() -> Vec<Value> {
     let path = agents::enriched_path();
     agents::AGENTS
@@ -270,6 +302,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let handle = app.handle().clone();
             app.manage(PtyManager::new(Arc::new(move |channel, payload| {
@@ -295,7 +328,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             pty_spawn, pty_write, pty_resize, pty_pause, pty_state, pty_kill, storage_load, storage_save, git_status,
-            agent_folders, detect_clis, pick_folder, app_env, set_desktop_glass, open_external
+            agent_folders, claude_usage, notify, detect_clis, pick_folder, app_env, set_desktop_glass, open_external
         ])
         .build(tauri::generate_context!())
         .expect("Agent Canvas could not start");

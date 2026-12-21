@@ -126,7 +126,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                   }`}
                 />
                 <span>
-                  {teamData.runningCount} / {teamData.memberCount} running
+                  {teamData.runningCount} / {teamData.memberCount} démarrées
                 </span>
               </span>
             </div>
@@ -141,7 +141,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             title="Démarrer toutes les consoles de l'équipe"
           >
             <Play className="w-3 h-3 fill-current" />
-            <span>Start team</span>
+            <span>Démarrer</span>
           </button>
 
           {isActive && (
@@ -151,7 +151,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               title="Arrêter toutes les IA de l'équipe sans supprimer la Team"
             >
               <Square className="w-3 h-3 fill-current" />
-              <span>Stop IA</span>
+              <span>Arrêter</span>
             </button>
           )}
 
@@ -214,7 +214,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             title="Fermer complètement la Team (ferme l'Orchestrateur, le cadre et toutes ses consoles IA)"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Fermer Team</span>
+            <span>Fermer</span>
           </button>
         </div>
       </div>

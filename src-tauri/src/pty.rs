@@ -100,6 +100,8 @@ pub struct PtyManager {
 pub struct SpawnRequest<'a> {
     pub command_type: &'a str,
     pub custom_command: &'a str,
+    /// Replaces the AI's usual command: resumes or names its conversation.
+    pub session_command: Option<String>,
     pub cwd: &'a Path,
     pub cols: u16,
     pub rows: u16,
@@ -169,7 +171,7 @@ impl PtyManager {
         let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
         let writer = Arc::new(Mutex::new(pair.master.take_writer().map_err(|e| e.to_string())?));
 
-        let startup = agents::startup_line(req.command_type, req.custom_command, cfg!(windows));
+        let startup = agents::startup_line(req.command_type, req.custom_command, req.session_command.as_deref(), cfg!(windows));
         let installing = req.custom_command.trim().is_empty()
             && agents::find(req.command_type).is_some_and(|a| a.auto_install && agents::locate(a.binary, &path).is_none());
         let serial = self.serial.fetch_add(1, Ordering::Relaxed) + 1;
@@ -394,7 +396,7 @@ mod tests {
         let sleep = if cfg!(windows) { "Start-Sleep -Seconds 4" } else { "sleep 4" };
         let custom = format!("echo hello-$(1+1 -as [string]); {sleep}");
         let custom = if cfg!(windows) { custom } else { format!("echo hello-$((1+1)); {sleep}") };
-        let request = || SpawnRequest { command_type: "claude", custom_command: &custom, cwd: dir.path(), cols: 100, rows: 30, replay_history: false };
+        let request = || SpawnRequest { command_type: "claude", custom_command: &custom, session_command: None, cwd: dir.path(), cols: 100, rows: 30, replay_history: false };
         assert!(!pty.spawn("a", request()).unwrap());
         wait("output", || strip_ansi(&seen.lock().unwrap()).contains("hello-2"));
         assert!(!pty.state("a").at_shell_prompt);

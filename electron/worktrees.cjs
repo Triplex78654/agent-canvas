@@ -69,7 +69,14 @@ async function prepareWorktree(baseDir, projectPath, consoleId, commandType, lab
   const slug = `${commandType}-${hash(consoleId)}`;
   const dir = path.join(project.dir, slug);
   const branch = `agent/${slug}`;
-  if (fs.existsSync(path.join(dir, '.git'))) return { ok: true, path: dir, branch };
+  if (fs.existsSync(path.join(dir, '.git'))) {
+    // Nothing of its own left in the folder: it follows the project's latest commit.
+    if (!(await git(dir, 'status', '--porcelain')).out.trim()) {
+      const head = (await git(project.root, 'rev-parse', 'HEAD')).out.trim();
+      await git(dir, 'merge', '--ff-only', head);
+    }
+    return { ok: true, path: dir, branch };
+  }
   fs.mkdirSync(project.dir, { recursive: true });
   await git(project.root, 'worktree', 'prune');
   const exists = (await git(project.root, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`)).ok;
@@ -77,6 +84,7 @@ async function prepareWorktree(baseDir, projectPath, consoleId, commandType, lab
     ? await git(project.root, 'worktree', 'add', dir, branch)
     : await git(project.root, 'worktree', 'add', '-b', branch, dir, 'HEAD');
   if (!added.ok) return fail(`Création du dossier séparé impossible : ${added.err.slice(0, 300)}`);
+  await git(project.root, 'config', `branch.${branch}.agentCanvasConsole`, consoleId);
   if (label) await git(project.root, 'config', `branch.${branch}.description`, label.replace(/\s+/g, ' ').slice(0, 80));
   return { ok: true, path: dir, branch };
 }
@@ -108,7 +116,8 @@ async function listWorktrees(baseDir, projectPath) {
     const tracked = (await git(dir, 'diff', '--name-only', '--no-ext-diff', base)).out.split('\n').filter(Boolean);
     const untracked = (await git(dir, 'ls-files', '--others', '--exclude-standard')).out.split('\n').filter(Boolean);
     const label = (await git(project.root, 'config', '--get', `branch.${branch}.description`)).out.trim();
-    items.push({ branch, label: label || slug, changedFiles: new Set([...tracked, ...untracked]).size });
+    const consoleId = (await git(project.root, 'config', '--get', `branch.${branch}.agentCanvasConsole`)).out.trim();
+    items.push({ branch, consoleId, label: label || slug, changedFiles: new Set([...tracked, ...untracked]).size });
   }
   return { ok: true, items };
 }

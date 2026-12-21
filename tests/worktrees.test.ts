@@ -40,7 +40,7 @@ describe('one folder per AI', { timeout: 60_000 }, () => {
     expect(read(project, 'a.txt')).toBe('one\n');
 
     const { items } = await wt.listWorktrees(base, project);
-    expect(items).toContainEqual({ branch: one.branch, label: 'Claude Architect', changedFiles: 1 });
+    expect(items).toContainEqual({ branch: one.branch, consoleId: 'console-1', label: 'Claude Architect', changedFiles: 1 });
     expect((await wt.diffWorktree(base, project, one.branch)).diff).toContain('+from one');
 
     expect((await wt.mergeWorktree(base, project, one.branch)).ok).toBe(true);
@@ -49,6 +49,15 @@ describe('one folder per AI', { timeout: 60_000 }, () => {
     expect(read(project, 'a.txt')).toBe('two\n');
     expect((await wt.removeWorktree(base, project, one.branch)).ok).toBe(true);
     expect(fs.existsSync(one.path)).toBe(false);
+  });
+
+  it('brings a folder with no work of its own up to date with the project', async () => {
+    const one = await wt.prepareWorktree(base, project, 'c1', 'claude');
+    fs.writeFileSync(path.join(project, 'later.txt'), 'later\n');
+    git('add', '.');
+    git('commit', '-qm', 'later');
+    await wt.prepareWorktree(base, project, 'c1', 'claude');
+    expect(read(one.path, 'later.txt')).toBe('later\n');
   });
 
   it('leaves the project untouched on a conflict', async () => {

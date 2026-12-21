@@ -12,29 +12,16 @@ import {
   RotateCcw,
   Check,
   ShieldCheck,
-  Gauge,
   AlertTriangle,
-  Infinity as InfinityIcon,
   Maximize2,
   HelpCircle,
   Share2,
 } from 'lucide-react';
-import { AgentCommandType, AgentStatus, ConsoleNodeData } from '../types';
-import {
-  ChatTurn,
-  getWebAgentReadiness,
-  loadUserWebApiKeys,
-  saveUserWebApiKeys,
-  clearAllUserWebApiKeys,
-  streamWebAgentResponse,
-} from '../services/webAiClient';
+import { REPO_URL } from '../config';
+import { AgentCommandType, AgentStatus, ClaudeUsage, ConsoleNodeData } from '../types';
 import {
   appendTerminalScrollback,
-  clearCachedWebChatHistory,
   clearTerminalScrollback,
-  getCachedWebChatHistory,
-  getTeamSharedContextSummary,
-  getTerminalScrollback,
   markConsoleStarted,
   recordAgentReply,
 } from '../services/teamCollabBus';
@@ -59,30 +46,32 @@ const STATUS_META: Record<
   { label: string; dotClass: string; badgeBg: string; textClass: string }
 > = {
   running: {
-    label: 'running',
+    label: 'travaille',
     dotClass: 'bg-[#22c55e] shadow-[0_0_8px_#22c55e]',
     badgeBg: 'bg-[#22c55e]/10 border-[#22c55e]/30',
     textClass: 'text-[#22c55e]',
   },
   waiting: {
-    label: 'waiting',
+    label: 'prête',
     dotClass: 'bg-[#f97316] shadow-[0_0_8px_#f97316]',
     badgeBg: 'bg-[#f97316]/10 border-[#f97316]/30',
     textClass: 'text-[#f97316]',
   },
   idle: {
-    label: 'idle',
+    label: 'arrêtée',
     dotClass: 'bg-[#71717a]',
     badgeBg: 'bg-zinc-800/70 border-zinc-700/60',
     textClass: 'text-zinc-400',
   },
   error: {
-    label: 'error',
+    label: 'erreur',
     dotClass: 'bg-[#ef4444] shadow-[0_0_8px_#ef4444]',
     badgeBg: 'bg-[#ef4444]/10 border-[#ef4444]/30',
     textClass: 'text-[#ef4444]',
   },
 };
+
+const formatTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} k` : String(n));
 
 export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   const nodeData = data as unknown as ConsoleNodeData;
@@ -98,16 +87,10 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   const [customCmd, setCustomCmd] = useState<string>(
     nodeData.customCommand || ''
   );
-  const [filterMode, setFilterMode] = useState<'all' | 'sub' | 'local' | 'freemium'>('all');
-  const [editingLimit, setEditingLimit] = useState(false);
+  const [filterMode, setFilterMode] = useState<'all' | 'sub' | 'local'>('all');
 
   const activeOptionMeta =
     COMMAND_OPTIONS.find((o) => o.id === selectedCmd) || COMMAND_OPTIONS[0];
-
-  const tokenLimit =
-    nodeData.tokenLimit || activeOptionMeta.defaultTokenLimit || 50000;
-  const estimatedTokens = nodeData.estimatedTokens || 0;
-  const promptsSent = nodeData.promptsSent || 0;
 
   // Always-fresh copies of props/state for long-lived terminal listeners.
   // Without these, a console started before being grouped/renamed kept its old team & name forever.
@@ -117,19 +100,6 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   selectedCmdRef.current = selectedCmd;
   const customCmdRef = useRef(customCmd);
   customCmdRef.current = customCmd;
-  const tokenLimitRef = useRef(tokenLimit);
-  tokenLimitRef.current = tokenLimit;
-
-  // Refs for smooth accumulation inside PTY listeners without re-binding xterm
-  const tokensRef = useRef<number>(estimatedTokens);
-  const promptsRef = useRef<number>(promptsSent);
-  useEffect(() => {
-    tokensRef.current = nodeData.estimatedTokens || 0;
-  }, [nodeData.estimatedTokens]);
-  useEffect(() => {
-    promptsRef.current = nodeData.promptsSent || 0;
-  }, [nodeData.promptsSent]);
-
   useEffect(() => {
     setDraftName(nodeData.label);
   }, [nodeData.label]);
@@ -148,8 +118,6 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
 
   // Execute pending prompt injected via Orchestrator, Team Relay, or Command Bar once started
   const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const webPromptRunnerRef = useRef<((promptText: string) => void) | null>(null);
-  const queuedPromptRef = useRef<string | null>(null);
   const lastDispatchedPromptRef = useRef<string | null>(null);
   const startedAtRef = useRef<number>(0);
   const ptyTurnBufferRef = useRef<string>('');
@@ -158,6 +126,40 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   const lastOutputAtRef = useRef(0);
   const sentAtRef = useRef(0);
   const waitingForReadyRef = useRef(false);
+
+  // Conversation of the AI: named by the app for Claude Code, so it can be resumed and its tokens read.
+  const sessionRef = useRef<{ id?: string; key?: string }>({ id: nodeData.sessionId, key: nodeData.sessionKey });
+  const resumeRef = useRef(false);
+  /** Folder the running terminal was opened in: a mission that needs another one restarts the AI there. */
+  const openedInRef = useRef<string | null>(null);
+  const folderKey = () => {
+    const d = nodeDataRef.current;
+    return `${d.projectCwd || ''}|${d.separateFolders ? d.folderOwner?.id ?? id : ''}`;
+  };
+  const buildSpawnOptions = () => {
+    const d = nodeDataRef.current;
+    const commandType = selectedCmdRef.current;
+    const customCommand = customCmdRef.current.trim() || undefined;
+    const folder = d.folderOwner ?? { id, commandType, label: d.label };
+    // A conversation belongs to the folder it was held in.
+    const key = folderKey();
+    openedInRef.current = key;
+    if (commandType === 'claude' && !customCommand && (!sessionRef.current.id || sessionRef.current.key !== key)) {
+      sessionRef.current = { id: crypto.randomUUID(), key };
+      d.onUpdateNode?.(id, { sessionId: sessionRef.current.id, sessionKey: key });
+    }
+    return {
+      commandType,
+      customCommand,
+      cwd: d.projectCwd || undefined,
+      separateFolder: Boolean(d.separateFolders),
+      folder,
+      sessionId: commandType === 'claude' ? sessionRef.current.id : undefined,
+      resume: resumeRef.current,
+      cols: xtermRef.current?.cols || 80,
+      rows: xtermRef.current?.rows || 24,
+    };
+  };
 
   /** Text currently displayed by the terminal (what a human would see), or the last `maxLines` lines. */
   const readTerminalText = (mode: 'screen' | 'tail', maxLines = 400): string => {
@@ -217,6 +219,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   const finishPtyTurn = (reason: 'prompt' | 'quiet' | 'exit', exitCode?: number) => {
     if (!ptyTurnActiveRef.current) return;
     ptyTurnActiveRef.current = false;
+    if (reason !== 'exit') nodeDataRef.current.onUpdateNode?.(id, { status: 'waiting' });
     const sentPrompt = lastSentPromptRef.current;
     // Prefer what the terminal actually displays (TUIs redraw a lot; the raw stream is messy).
     let raw = '';
@@ -261,25 +264,17 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
     if (lastDispatchedPromptRef.current === promptToRun) return;
     lastDispatchedPromptRef.current = promptToRun;
 
-    const addedTokens = Math.max(4, Math.ceil(promptToRun.length / 3.8));
-    tokensRef.current += addedTokens;
-    promptsRef.current += 1;
-
     const executePrompt = async (text: string) => {
       if (window.agentCanvasAPI) {
         const singleLinePrompt = text.replace(/\r?\n+/g, ' ').trim();
         ptyTurnActiveRef.current = false;
         try {
+          if (openedInRef.current !== null && openedInRef.current !== folderKey()) {
+            await window.agentCanvasAPI.killPty(id);
+            xtermRef.current?.reset();
+          }
           // Reuse a live CLI session, or recreate it if a one-shot CLI exited after its previous reply.
-          const session = await window.agentCanvasAPI.spawnPty(id, {
-            commandType: selectedCmdRef.current,
-            customCommand: customCmdRef.current.trim() || undefined,
-            cwd: nodeDataRef.current.projectCwd || undefined,
-            separateFolder: Boolean(nodeDataRef.current.separateFolders),
-            label: nodeDataRef.current.label,
-            cols: xtermRef.current?.cols || 80,
-            rows: xtermRef.current?.rows || 24,
-          });
+          const session = await window.agentCanvasAPI.spawnPty(id, buildSpawnOptions());
           if (!session.ok) throw new Error(session.error || 'Impossible de démarrer la console.');
           if (!session.reused) {
             // Give the shell a moment to launch the CLI before checking whether it is ready.
@@ -327,8 +322,10 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             window.agentCanvasAPI.writePty(id, '\x03');
             throw new Error("l'IA s'est fermée pendant l'envoi : la mission a été annulée.");
           }
+          // Taken before Enter: an answer printed in the same millisecond must still count as newer.
+          sentAtRef.current = Date.now() - 1;
           window.agentCanvasAPI.writePty(id, '\r');
-          sentAtRef.current = Date.now();
+          nodeDataRef.current.onUpdateNode?.(id, { status: 'running' });
         } catch (err) {
           ptyTurnActiveRef.current = false;
           const message = err instanceof Error ? err.message : String(err);
@@ -336,33 +333,18 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           // Shown in the console only: a launch failure must never be relayed to teammates as an "answer".
           xtermRef.current?.writeln(`\r\n\x1b[31m[Mission non envoyée] ${message}\x1b[0m`);
         }
-      } else if (webPromptRunnerRef.current) {
-        webPromptRunnerRef.current(text);
-      } else {
-        queuedPromptRef.current = text;
       }
 
       // Clear pendingPrompt only after dispatching/queuing
       nodeDataRef.current.onUpdateNode?.(id, {
         pendingPrompt: undefined,
-        estimatedTokens: tokensRef.current,
-        promptsSent: promptsRef.current,
+        hasConversation: true,
       });
     };
 
-    // If web runner is already mounted and ready, execute immediately (zero race condition / zero timer cancellation)
-    if (!window.agentCanvasAPI && webPromptRunnerRef.current) {
-      executePrompt(promptToRun);
-      return;
-    }
-
     // If starting up or in Electron desktop mode, wait for CLI/terminal readiness
     const elapsedSinceStart = Date.now() - startedAtRef.current;
-    const delayMs = window.agentCanvasAPI
-      ? elapsedSinceStart < 2200
-        ? Math.max(650, 2300 - elapsedSinceStart)
-        : 150
-      : 150;
+    const delayMs = elapsedSinceStart < 2200 ? Math.max(650, 2300 - elapsedSinceStart) : 150;
 
     if (pendingTimerRef.current) {
       clearTimeout(pendingTimerRef.current);
@@ -446,30 +428,10 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
     }, 50);
 
     const api = window.agentCanvasAPI;
-    let flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const scheduleUsageFlush = (warningText?: string) => {
-      if (flushTimer) return;
-      flushTimer = setTimeout(() => {
-        flushTimer = null;
-        nodeDataRef.current.onUpdateNode?.(id, {
-          estimatedTokens: tokensRef.current,
-          promptsSent: promptsRef.current,
-          ...(warningText ? { rateLimitWarning: warningText } : {}),
-        });
-      }, 300);
-    };
-
     if (api) {
       api
         .spawnPty(id, {
-          commandType: selectedCmdRef.current,
-          customCommand: customCmdRef.current.trim() || undefined,
-          cwd: nodeDataRef.current.projectCwd || undefined,
-          separateFolder: Boolean(nodeDataRef.current.separateFolders),
-          label: nodeDataRef.current.label,
-          cols: term.cols || 80,
-          rows: term.rows || 24,
+          ...buildSpawnOptions(),
           // Re-attach after a remount: show what the agent printed meanwhile.
           replayHistory: true,
         })
@@ -495,13 +457,10 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           !BLOCKING_DIALOG_RE.test(readTerminalText('screen'))
         ) {
           ptyTurnActiveRef.current = true;
-          promptsRef.current += 1;
-          tokensRef.current += 6;
           ptyTurnBufferRef.current = '';
           lastSentPromptRef.current = '';
-          scheduleUsageFlush();
-        } else {
-          tokensRef.current += Math.max(1, Math.ceil(input.length / 4));
+          sentAtRef.current = Date.now();
+          nodeDataRef.current.onUpdateNode?.(id, { hasConversation: true, status: 'running' });
         }
       });
 
@@ -519,25 +478,11 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           const clean = stripAnsi(payload.data);
           const charCount = clean.replace(/\s+/g, ' ').trim().length;
           if (charCount > 0) {
-            tokensRef.current += Math.max(1, Math.ceil(charCount / 4));
             ptyTurnBufferRef.current = (ptyTurnBufferRef.current + ' ' + clean).slice(
               -3000
             );
           }
 
-          // Detect explicit token count or rate-limit messages from CLI tools
-          const lower = clean.toLowerCase();
-          let detectedWarning: string | undefined;
-          if (
-            /rate[ _-]?limit(ed)?\b|quota exceeded|usage limit|too many requests|\b(?:http|status|error|code)\W{0,3}429\b|\b429\W{0,3}too many/i.test(
-              lower
-            )
-          ) {
-            detectedWarning = 'Limite de requêtes / Quota détecté par le CLI';
-            tokensRef.current = Math.max(tokensRef.current, tokenLimitRef.current);
-          }
-
-          scheduleUsageFlush(detectedWarning);
         }
       });
 
@@ -557,7 +502,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       // Full-screen AI CLIs (Claude Code, Gemini, Agy…) never print a shell prompt:
       // their answer is over when the screen has been quiet for a while and they no longer show "esc to interrupt".
       const turnWatcher = setInterval(() => {
-        if (!ptyTurnActiveRef.current || !lastSentPromptRef.current) return;
+        if (!ptyTurnActiveRef.current) return;
         if (selectedCmdRef.current === 'shell') return;
         const now = Date.now();
         if (now - sentAtRef.current < 3000) return;
@@ -567,6 +512,13 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
         if (WORKING_RE.test(screen)) return;
         if (BLOCKING_DIALOG_RE.test(screen)) {
           setAttention("Action requise dans la console — l'IA attend ta réponse.");
+          return;
+        }
+        if (!lastSentPromptRef.current) {
+          // Typed by hand: nothing to pass on to teammates, but the user may be waiting for it elsewhere.
+          ptyTurnActiveRef.current = false;
+          nodeDataRef.current.onUpdateNode?.(id, { status: 'waiting' });
+          window.dispatchEvent(new CustomEvent('agent-canvas-turn-finished', { detail: { label: nodeDataRef.current.label } }));
           return;
         }
         finishPtyTurn('quiet');
@@ -590,7 +542,6 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       resizeObserver.observe(terminalContainerRef.current);
 
       return () => {
-        if (flushTimer) clearTimeout(flushTimer);
         clearInterval(turnWatcher);
         resizeObserver.disconnect();
         inputDisposable.dispose();
@@ -601,353 +552,34 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
         term.dispose();
         xtermRef.current = null;
       };
-    } else {
-      // ====================================================================
-      // INTERACTIVE WEB / CLOUDFLARE TERMINAL MODE (BYOK + Local Ollama)
-      // ====================================================================
-      const chatHistory: ChatTurn[] = getCachedWebChatHistory(id);
-      let inputBuffer = '';
-      let isStreaming = false;
-      let activeAbort: AbortController | null = null;
-
-      const writeAndCache = (str: string) => {
-        term.write(str);
-        appendTerminalScrollback(id, str);
-      };
-
-      const writelnAndCache = (str: string) => {
-        term.writeln(str);
-        appendTerminalScrollback(id, str + '\r\n');
-      };
-
-      const writePrompt = () => {
-        writeAndCache(`\r\n\x1b[38;2;255;106;61m${selectedCmdRef.current}\x1b[0m \x1b[32m❯\x1b[0m `);
-      };
-
-      const existingScrollback = getTerminalScrollback(id);
-      if (existingScrollback) {
-        // Restore existing conversation screen without resetting!
-        term.write(existingScrollback);
-      } else {
-        const readiness = getWebAgentReadiness(selectedCmdRef.current, loadUserWebApiKeys());
-        writelnAndCache(
-          `\x1b[38;2;255;106;61m● Agent Canvas Web · Console ${selectedCmdRef.current.toUpperCase()}\x1b[0m`
-        );
-        if (readiness.ready) {
-          writelnAndCache(
-            `\x1b[32m✓ Connecté :\x1b[0m \x1b[90m${readiness.providerLabel} (Tapez votre question ou /help)\x1b[0m`
-          );
-        } else {
-          writelnAndCache(
-            `\x1b[33m⚠ Clé API requise :\x1b[0m \x1b[90m${readiness.missingKeyHint}\x1b[0m`
-          );
-          writelnAndCache(
-            `\x1b[90m  👉 Cliquez sur \x1b[38;2;255;106;61m"🔑 Clés API"\x1b[90m en haut ou tapez \x1b[36m/key VOTRE_CLE\x1b[0m`
-          );
-        }
-        writePrompt();
-      }
-
-      const executeWebPrompt = async (rawLine: string) => {
-        const trimmed = rawLine.trim();
-        if (!trimmed) {
-          writePrompt();
-          return;
-        }
-
-        if (trimmed === '/clear' || trimmed === 'clear') {
-          term.clear();
-          clearTerminalScrollback(id);
-          writePrompt();
-          return;
-        }
-
-        if (trimmed === '/help' || trimmed === 'help') {
-          writelnAndCache('\x1b[36mCommandes disponibles (Mode Web) :\x1b[0m');
-          writelnAndCache('  \x1b[33m/guide\x1b[0m          Ouvrir la fiche d’aide & commandes de cette IA (' + selectedCmdRef.current + ')');
-          writelnAndCache('  \x1b[33m/tuto\x1b[0m           Ouvrir le tutoriel interactif complet pour débutants');
-          writelnAndCache('  \x1b[33m/support\x1b[0m        Signaler un problème (ticket GitHub pré-rempli)');
-          writelnAndCache('  \x1b[33m/key <CLE_API>\x1b[0m  Enregistrer votre clé API pour cet agent (ex: /key AIza... ou /key sk-or-...)');
-          writelnAndCache('  \x1b[33m/keys\x1b[0m           Ouvrir la fenêtre de gestion de toutes vos clés API');
-          writelnAndCache('  \x1b[33m/clear\x1b[0m          Effacer l’écran du terminal');
-          writePrompt();
-          return;
-        }
-
-        if (trimmed === '/guide') {
-          window.dispatchEvent(
-            new CustomEvent('agent-canvas-open-ai-help', {
-              detail: {
-                agent: selectedCmdRef.current,
-                consoleId: id,
-                consoleLabel: nodeDataRef.current.label,
-              },
-            })
-          );
-          writePrompt();
-          return;
-        }
-
-        if (trimmed === '/tuto') {
-          window.dispatchEvent(new CustomEvent('agent-canvas-open-tutorial'));
-          writePrompt();
-          return;
-        }
-
-        if (trimmed === '/support') {
-          window.dispatchEvent(
-            new CustomEvent('agent-canvas-open-support', {
-              detail: {
-                subject: `Problème depuis la console ${nodeDataRef.current.label} (${selectedCmdRef.current})`,
-              },
-            })
-          );
-          writePrompt();
-          return;
-        }
-
-        if (
-          trimmed === '/clearkeys' ||
-          trimmed === '/resetkeys' ||
-          trimmed === '/clear-keys' ||
-          trimmed === '/delkeys'
-        ) {
-          clearAllUserWebApiKeys();
-          writelnAndCache('\x1b[32m✓ Toutes les clés API ont été supprimées de votre navigateur !\x1b[0m');
-          writePrompt();
-          return;
-        }
-
-        if (trimmed === '/keys') {
-          window.dispatchEvent(new CustomEvent('agent-canvas-open-keys-modal'));
-          writePrompt();
-          return;
-        }
-
-        if (trimmed.startsWith('/key ')) {
-          const newKey = trimmed.slice(5).trim();
-          if (!newKey) {
-            writelnAndCache('\x1b[31mUsage : /key VOTRE_CLE_API  (ou /key clear pour tout effacer)\x1b[0m');
-            writePrompt();
-            return;
-          }
-
-          if (
-            newKey === 'clear' ||
-            newKey === 'delete' ||
-            newKey === 'remove' ||
-            newKey === 'reset'
-          ) {
-            clearAllUserWebApiKeys();
-            writelnAndCache('\x1b[32m✓ Toutes les clés API ont été supprimées de votre navigateur !\x1b[0m');
-            writePrompt();
-            return;
-          }
-
-          const current = loadUserWebApiKeys();
-
-          if (newKey === 'off' || newKey === 'del' || newKey === 'none') {
-            if (selectedCmdRef.current === 'claude') current.anthropicKey = '';
-            else if (selectedCmdRef.current === 'gemini' || selectedCmdRef.current === 'agy') current.geminiKey = '';
-            else if (selectedCmdRef.current === 'codex') current.openaiKey = '';
-            else if (selectedCmdRef.current === 'qwen') current.qwenKey = '';
-            else if (selectedCmdRef.current === 'kimi') current.kimiKey = '';
-            saveUserWebApiKeys(current);
-            writelnAndCache(`\x1b[32m✓ Clé spécifique désactivée pour ${selectedCmdRef.current} !\x1b[0m`);
-            writePrompt();
-            return;
-          }
-
-          if (newKey.startsWith('sk-or-')) {
-            current.openrouterKey = newKey;
-            writelnAndCache('\x1b[32m✓ Clé universelle OpenRouter enregistrée dans votre navigateur !\x1b[0m');
-          } else if (newKey.startsWith('AIza') || selectedCmdRef.current === 'gemini' || selectedCmdRef.current === 'agy') {
-            current.geminiKey = newKey;
-            writelnAndCache('\x1b[32m✓ Clé Google Gemini enregistrée dans votre navigateur !\x1b[0m');
-          } else if (newKey.startsWith('sk-ant-') || selectedCmdRef.current === 'claude') {
-            current.anthropicKey = newKey;
-            writelnAndCache('\x1b[32m✓ Clé Anthropic Claude enregistrée dans votre navigateur !\x1b[0m');
-          } else if (selectedCmdRef.current === 'qwen') {
-            current.qwenKey = newKey;
-            writelnAndCache('\x1b[32m✓ Clé Qwen DashScope enregistrée dans votre navigateur !\x1b[0m');
-          } else if (selectedCmdRef.current === 'kimi') {
-            current.kimiKey = newKey;
-            writelnAndCache('\x1b[32m✓ Clé Moonshot Kimi enregistrée dans votre navigateur !\x1b[0m');
-          } else {
-            current.openaiKey = newKey;
-            writelnAndCache('\x1b[32m✓ Clé OpenAI enregistrée dans votre navigateur !\x1b[0m');
-          }
-          saveUserWebApiKeys(current);
-          writePrompt();
-          return;
-        }
-
-        isStreaming = true;
-        activeAbort = new AbortController();
-        nodeDataRef.current.onUpdateNode?.(id, { status: 'running' });
-
-        // Inject shared context from teammates in the same Team so AIs collaborate seamlessly
-        const teamContext = getTeamSharedContextSummary(nodeDataRef.current.teamId, id);
-        const enrichedContent = teamContext
-          ? `[Contexte d'équipe - dernières réponses de tes coéquipiers IA :\n${teamContext}\n]\n\nInstruction / Message : ${trimmed}`
-          : trimmed;
-
-        chatHistory.push({ role: 'user', content: enrichedContent });
-        promptsRef.current += 1;
-        tokensRef.current += Math.max(4, Math.ceil(trimmed.length / 4));
-        scheduleUsageFlush();
-
-        let fullReply = '';
-        writeAndCache('\r\n\x1b[36m◆\x1b[0m ');
-
-        try {
-          await streamWebAgentResponse({
-            commandType: selectedCmdRef.current,
-            customCommand: customCmdRef.current,
-            history: chatHistory,
-            signal: activeAbort.signal,
-            onChunk: (chunk) => {
-              fullReply += chunk;
-              const formatted = chunk.replace(/\r?\n/g, '\r\n');
-              writeAndCache(formatted);
-              tokensRef.current += Math.max(1, Math.ceil(chunk.length / 4));
-              scheduleUsageFlush();
-            },
-          });
-          chatHistory.push({ role: 'assistant', content: fullReply });
-          writeAndCache('\r\n');
-          nodeDataRef.current.onUpdateNode?.(id, { status: 'idle' });
-
-          // Publish reply to Team Bus so teammates can react / continue the work
-          recordAgentReply({
-            nodeId: id,
-            label: nodeDataRef.current.label || 'Console',
-            commandType: selectedCmdRef.current,
-            teamId: nodeDataRef.current.teamId,
-            text: fullReply,
-            timestamp: new Date().toLocaleTimeString(),
-          });
-        } catch (err: unknown) {
-          const isAbort =
-            (err instanceof DOMException && err.name === 'AbortError') ||
-            (err instanceof Error && (err.name === 'AbortError' || err.message.toLowerCase().includes('abort'))) ||
-            Boolean(activeAbort?.signal?.aborted);
-
-          if (!isAbort) {
-            const msg = err instanceof Error ? err.message : String(err);
-            writelnAndCache(`\r\n\x1b[31m✖ ${msg}\x1b[0m`);
-            nodeDataRef.current.onUpdateNode?.(id, { status: 'waiting' });
-            recordAgentReply({
-              nodeId: id,
-              label: nodeDataRef.current.label || 'Console',
-              commandType: selectedCmdRef.current,
-              teamId: nodeDataRef.current.teamId,
-              text: `Échec de l'agent : ${msg}`,
-              timestamp: new Date().toLocaleTimeString(),
-            });
-          } else {
-            nodeDataRef.current.onUpdateNode?.(id, { status: 'idle' });
-          }
-        } finally {
-          isStreaming = false;
-          activeAbort = null;
-          writePrompt();
-        }
-      };
-
-      webPromptRunnerRef.current = (broadcastText: string) => {
-        writelnAndCache(`\r\n\x1b[38;2;255;106;61m[📨 Équipe]\x1b[0m ${broadcastText}`);
-        void executeWebPrompt(broadcastText);
-      };
-
-      if (queuedPromptRef.current) {
-        const promptFromQueue = queuedPromptRef.current;
-        queuedPromptRef.current = null;
-        setTimeout(() => {
-          if (webPromptRunnerRef.current) {
-            webPromptRunnerRef.current(promptFromQueue);
-          }
-        }, 120);
-      }
-
-      const inputDisposable = term.onData((data) => {
-        if (data === '\x03') {
-          // Ctrl+C
-          if (isStreaming && activeAbort) {
-            activeAbort.abort();
-            isStreaming = false;
-            writelnAndCache('^C\r\n\x1b[90m[Génération interrompue]\x1b[0m');
-            nodeDataRef.current.onUpdateNode?.(id, { status: 'idle' });
-          } else {
-            inputBuffer = '';
-            writeAndCache('^C');
-            writePrompt();
-          }
-          return;
-        }
-
-        if (isStreaming) return;
-
-        if (data === '\r' || data === '\n') {
-          const lineToRun = inputBuffer;
-          inputBuffer = '';
-          writeAndCache('\r\n');
-          void executeWebPrompt(lineToRun);
-        } else if (data === '\x7f' || data === '\b') {
-          if (inputBuffer.length > 0) {
-            inputBuffer = inputBuffer.slice(0, -1);
-            term.write('\b \b');
-          }
-        } else if (data >= ' ' && !data.startsWith('\x1b')) {
-          inputBuffer += data;
-          writeAndCache(data);
-        }
-      });
-
-      const resizeObserver = new ResizeObserver(() => {
-        try {
-          fitAddon.fit();
-        } catch (_) {}
-      });
-      resizeObserver.observe(terminalContainerRef.current);
-
-      return () => {
-        webPromptRunnerRef.current = null;
-        if (activeAbort) activeAbort.abort();
-        if (flushTimer) clearTimeout(flushTimer);
-        resizeObserver.disconnect();
-        inputDisposable.dispose();
-        term.dispose();
-        xtermRef.current = null;
-      };
     }
+    // In a browser there is no terminal: the page only shows what the app looks like.
+    term.writeln("Les IA tournent dans l'application installée, pas dans le navigateur.");
+    term.writeln(`Télécharge-la ici : ${REPO_URL}/releases/latest`);
+    return () => {
+      term.dispose();
+      xtermRef.current = null;
+    };
   }, [nodeData.started, id]);
 
   const handleSelectCommand = (cmd: AgentCommandType) => {
     setSelectedCmd(cmd);
-    const spec = COMMAND_OPTIONS.find((o) => o.id === cmd);
     const changed = cmd !== nodeData.commandType;
-    if (changed) {
-      // Usage counted for the previous AI does not belong to the new one.
-      tokensRef.current = 0;
-      promptsRef.current = 0;
-    }
     nodeData.onUpdateNode?.(id, {
       commandType: cmd,
-      tokenLimit: spec?.defaultTokenLimit || 50000,
-      ...(changed ? { estimatedTokens: 0, promptsSent: 0, rateLimitWarning: undefined, attentionRequired: undefined } : {}),
+      ...(changed ? { attentionRequired: undefined, hasConversation: false } : {}),
     });
   };
 
-  const handleStart = (cmd: AgentCommandType) => {
+  const handleStart = (cmd: AgentCommandType, resume = false) => {
     setSelectedCmd(cmd);
+    resumeRef.current = resume;
+    if (!resume) sessionRef.current = {};
     startedAtRef.current = Date.now();
     markConsoleStarted(id, true);
-    const spec = COMMAND_OPTIONS.find((o) => o.id === cmd);
     nodeData.onUpdateNode?.(id, {
       commandType: cmd,
       customCommand: customCmd.trim() || undefined,
-      tokenLimit: nodeData.tokenLimit || spec?.defaultTokenLimit || 50000,
       started: true,
       paused: false,
       restoredFromDisk: false,
@@ -970,7 +602,6 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
     startedAtRef.current = 0;
     markConsoleStarted(id, false);
     clearTerminalScrollback(id);
-    clearCachedWebChatHistory(id);
     if (window.agentCanvasAPI) {
       await window.agentCanvasAPI.killPty(id);
     }
@@ -978,16 +609,6 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       started: false,
       paused: false,
       status: 'idle',
-    });
-  };
-
-  const handleResetQuota = () => {
-    tokensRef.current = 0;
-    promptsRef.current = 0;
-    nodeData.onUpdateNode?.(id, {
-      estimatedTokens: 0,
-      promptsSent: 0,
-      rateLimitWarning: undefined,
     });
   };
 
@@ -1004,36 +625,35 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       ? COMMAND_OPTIONS.filter((o) => o.tier === 'sub')
       : filterMode === 'local'
       ? COMMAND_OPTIONS.filter((o) => o.tier === 'local-free')
-      : filterMode === 'freemium'
-      ? COMMAND_OPTIONS.filter((o) => o.tier === 'freemium')
       : COMMAND_OPTIONS;
 
-  // Compute progress percentage & color
-  const isUnlimited = Boolean(activeOptionMeta.isUnlimitedLocal);
-  const rawPct = tokenLimit > 0 ? (estimatedTokens / tokenLimit) * 100 : 0;
-  const usagePct = Math.min(100, Math.round(rawPct));
+  const canResume =
+    Boolean(nodeData.hasConversation) && !customCmd.trim() && ['claude', 'codex', 'opencode'].includes(selectedCmd);
 
-  const barColorClass = isUnlimited
-    ? 'bg-emerald-500'
-    : usagePct >= 85 || nodeData.rateLimitWarning
-    ? 'bg-[#ef4444] shadow-[0_0_10px_#ef4444]'
-    : usagePct >= 60
-    ? 'bg-[#f97316] shadow-[0_0_8px_#f97316]'
-    : 'bg-[#22c55e]';
-
-  const textColorClass = isUnlimited
-    ? 'text-emerald-400'
-    : usagePct >= 85 || nodeData.rateLimitWarning
-    ? 'text-[#ef4444]'
-    : usagePct >= 60
-    ? 'text-[#f97316]'
-    : 'text-zinc-300';
+  // Real tokens, read from the files of Claude Code (the other AIs do not publish theirs).
+  const [usage, setUsage] = useState<ClaudeUsage | null>(null);
+  useEffect(() => {
+    const read = window.agentCanvasAPI?.getClaudeUsage;
+    if (!read || !nodeData.sessionId || selectedCmd !== 'claude') {
+      setUsage(null);
+      return;
+    }
+    let active = true;
+    const refresh = () =>
+      read(nodeData.sessionId!)
+        .then((u) => active && setUsage(u))
+        .catch(() => {});
+    refresh();
+    const timer = nodeData.started ? setInterval(refresh, 10_000) : undefined;
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [nodeData.sessionId, nodeData.started, selectedCmd]);
 
   const costBannerStyle =
     activeOptionMeta.tier === 'local-free'
       ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-      : activeOptionMeta.tier === 'freemium'
-      ? 'bg-sky-500/10 border-sky-500/30 text-sky-200'
       : activeOptionMeta.tier === 'sub'
       ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
       : 'bg-zinc-800/70 border-zinc-700 text-zinc-300';
@@ -1076,7 +696,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       />
 
       {/* Console Header (Drag Handle) */}
-      <div className="console-drag-handle flex items-center justify-between px-3.5 py-2 bg-[#221f29] border-b border-[#2d2a37] cursor-grab active:cursor-grabbing select-none">
+      <div className="console-drag-handle @container flex items-center justify-between px-3.5 py-2 bg-[#221f29] border-b border-[#2d2a37] cursor-grab active:cursor-grabbing select-none">
         <div className="flex items-center gap-2 min-w-0">
           {/* Status Indicator Dot */}
           <span
@@ -1120,30 +740,15 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           )}
 
           {/* Command Pill */}
-          <span className="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#14121a]/80 text-zinc-300 border border-[#2d2a37] flex items-center gap-1 shrink-0">
+          <span className="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#14121a]/80 text-zinc-300 border border-[#2d2a37] hidden @[520px]:flex items-center gap-1 shrink-0">
             <span>{selectedCmd}</span>
-            {activeOptionMeta?.tier === 'local-free' && (
-              <span className="text-[9px] px-1 rounded bg-emerald-500/20 text-emerald-400 font-sans font-semibold">
-                0€ PC
-              </span>
-            )}
-            {activeOptionMeta?.tier === 'freemium' && (
-              <span className="text-[9px] px-1 rounded bg-sky-500/20 text-sky-300 font-sans font-semibold">
-                QUOTA 0€
-              </span>
-            )}
-            {activeOptionMeta?.tier === 'sub' && (
-              <span className="text-[9px] px-1 rounded bg-amber-500/20 text-amber-300 font-sans font-semibold">
-                ABO
-              </span>
-            )}
           </span>
 
           {/* Status Pill */}
           <span
             className={`px-2 py-0.5 text-[11px] font-medium rounded-full border shrink-0 ${statusInfo.badgeBg} ${statusInfo.textClass}`}
           >
-            {nodeData.paused ? 'paused' : statusInfo.label}
+            {nodeData.paused ? 'en pause' : statusInfo.label}
           </span>
         </div>
 
@@ -1156,7 +761,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               title={`Démarrer ${selectedCmd}`}
             >
               <Play className="w-3 h-3 fill-current" />
-              <span>Start</span>
+              <span>{canResume ? 'Nouvelle' : 'Démarrer'}</span>
             </button>
           ) : (
             <>
@@ -1207,11 +812,10 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                       })
                     );
                   }}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold transition-colors"
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
                   title="Transmettre la dernière réponse de cette IA à ses coéquipiers dans la Team"
                 >
-                  <Share2 className="w-3 h-3" />
-                  <span>Relayer</span>
+                  <Share2 className="w-3.5 h-3.5" />
                 </button>
               )}
             </>
@@ -1231,40 +835,20 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                 })
               )
             }
-            className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#ff6a3d]/15 hover:bg-[#ff6a3d]/30 text-[#ff6a3d] border border-[#ff6a3d]/40 text-[11px] font-semibold transition-colors"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
             title={`Aide, commandes et exemples pour ${activeOptionMeta.label}`}
           >
-            <HelpCircle className="w-3 h-3" />
-            <span>Help</span>
+            <HelpCircle className="w-3.5 h-3.5" />
           </button>
 
-          {/* Quick Resize Buttons: Rétrécir (-) / Agrandir (+) / Grand format */}
-          <div className="flex items-center bg-[#14121a]/80 border border-[#2d2a37] rounded-lg px-0.5">
-            <button
-              type="button"
-              onClick={() => nodeData.onResizeNode?.(id, 'shrink')}
-              className="px-1.5 py-0.5 text-xs font-mono text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
-              title="Rétrécir la fenêtre (-)"
-            >
-              −
-            </button>
-            <button
-              type="button"
-              onClick={() => nodeData.onResizeNode?.(id, 'toggle-max')}
-              className="p-1 text-zinc-400 hover:text-[#ff6a3d] hover:bg-zinc-800 rounded transition-colors"
-              title="Basculer Grand format / Taille standard"
-            >
-              <Maximize2 className="w-3 h-3" />
-            </button>
-            <button
-              type="button"
-              onClick={() => nodeData.onResizeNode?.(id, 'expand')}
-              className="px-1.5 py-0.5 text-xs font-mono text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
-              title="Agrandir la fenêtre (+)"
-            >
-              +
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => nodeData.onResizeNode?.(id, 'toggle-max')}
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
+            title="Agrandir ou remettre à la taille normale"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
 
           <button
             onClick={() => setIsRenaming(true)}
@@ -1284,101 +868,28 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
         </div>
       </div>
 
-      {/* Quota & Limit Progress Bar Strip */}
-      <div className="nodrag px-4 py-1.5 bg-[#191720] border-b border-[#2d2a37]/80 flex flex-col gap-1">
-        <div className="flex items-center justify-between text-[10px]">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Gauge className="w-3 h-3 text-[#ff6a3d] shrink-0" />
-            <span className="text-zinc-400 truncate">
-              {activeOptionMeta.quotaLabel}
-            </span>
+      {(nodeData.attentionRequired || (usage && usage.messages > 0)) && (
+        <div className="nodrag flex items-center justify-between gap-3 px-4 py-1.5 bg-[#191720] border-b border-[#2d2a37]/80 text-[11px]">
+          <span className="flex items-center gap-1.5 min-w-0 text-amber-300">
             {nodeData.attentionRequired && (
-              <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-medium animate-pulse"
-                title={nodeData.attentionRequired}
-              >
-                <AlertTriangle className="w-2.5 h-2.5" />
-                Action requise
-              </span>
-            )}
-            {nodeData.rateLimitWarning && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-red-500/20 text-red-400 font-medium">
-                <AlertTriangle className="w-2.5 h-2.5" />
-                Limite atteinte
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 font-mono shrink-0">
-            <span className="text-zinc-400">{promptsSent} msg</span>
-            <span className="text-zinc-600">·</span>
-            {isUnlimited ? (
-              <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
-                <InfinityIcon className="w-3 h-3" />
-                <span>
-                  {(estimatedTokens / 1000).toFixed(1)}k tok (Illimité)
+              <>
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+                <span className="truncate" title={nodeData.attentionRequired}>
+                  {nodeData.attentionRequired}
                 </span>
-              </span>
-            ) : editingLimit ? (
-              <input
-                type="number"
-                defaultValue={Math.round(tokenLimit / 1000)}
-                onBlur={(e) => {
-                  const val = Math.max(1, Number(e.target.value) || 45);
-                  nodeData.onUpdateNode?.(id, { tokenLimit: val * 1000 });
-                  setEditingLimit(false);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const val = Math.max(
-                      1,
-                      Number((e.target as HTMLInputElement).value) || 45
-                    );
-                    nodeData.onUpdateNode?.(id, { tokenLimit: val * 1000 });
-                    setEditingLimit(false);
-                  }
-                }}
-                autoFocus
-                className="w-14 bg-[#14121a] border border-[#ff6a3d] rounded px-1 text-[10px] text-zinc-100"
-                title="Limite en milliers de tokens (k)"
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditingLimit(true)}
-                className={`hover:underline ${textColorClass}`}
-                title="Cliquer pour ajuster le plafond d'alerte (en k tokens)"
-              >
-                {(estimatedTokens / 1000).toFixed(1)}k /{' '}
-                {Math.round(tokenLimit / 1000)}k tok ({usagePct}%)
-              </button>
+              </>
             )}
-
-            {estimatedTokens > 0 && (
-              <button
-                type="button"
-                onClick={handleResetQuota}
-                className="text-[9px] px-1.5 py-0.2 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 transition-colors"
-                title="Remettre le compteur de session à zéro"
-              >
-                Reset
-              </button>
-            )}
-          </div>
+          </span>
+          {usage && usage.messages > 0 && (
+            <span
+              className="shrink-0 text-zinc-400 tabular-nums"
+              title={`Lu dans les fichiers de Claude Code : ${usage.messages} messages, ${usage.cached.toLocaleString('fr-FR')} tokens relus depuis le cache`}
+            >
+              {formatTokens(usage.input)} envoyés · {formatTokens(usage.output)} reçus
+            </span>
+          )}
         </div>
-
-        {/* Visual Progress Bar Track */}
-        <div className="w-full h-1.5 rounded-full bg-[#121017] overflow-hidden border border-[#2d2a37]/50">
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
-            style={{
-              width: isUnlimited
-                ? `${Math.min(100, Math.max(6, (estimatedTokens / 50000) * 100))}%`
-                : `${Math.max(3, usagePct)}%`,
-            }}
-          />
-        </div>
-      </div>
+      )}
 
       {/* Console Body: Launcher Selector OR Active xterm.js Terminal */}
       {!nodeData.started ? (
@@ -1406,7 +917,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                     : 'bg-[#1c1a22] text-amber-300/80 hover:text-amber-200 border border-[#2d2a37]'
                 }`}
               >
-                🟠 Mes Abos (Payants)
+                Avec abonnement
               </button>
               <button
                 type="button"
@@ -1417,18 +928,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                     : 'bg-[#1c1a22] text-emerald-400/80 hover:text-emerald-300 border border-[#2d2a37]'
                 }`}
               >
-                🟢 100% Gratuit (PC)
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterMode('freemium')}
-                className={`px-2 py-0.5 rounded-md text-[10px] font-medium transition-colors ${
-                  filterMode === 'freemium'
-                    ? 'bg-sky-500/20 text-sky-300 border border-sky-500/50'
-                    : 'bg-[#1c1a22] text-sky-300/80 hover:text-sky-200 border border-[#2d2a37]'
-                }`}
-              >
-                🔵 Quota Cloud Gratuit
+                Gratuit, sur ton PC
               </button>
             </div>
 
@@ -1447,8 +947,6 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               const pillStyle =
                 option.tier === 'local-free'
                   ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                  : option.tier === 'freemium'
-                  ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
                   : option.tier === 'sub'
                   ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                   : 'bg-zinc-700/30 text-zinc-300 border-zinc-600/40';
@@ -1562,13 +1060,24 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               placeholder={`Commande libre (défaut: ${activeOptionMeta.subtitle})`}
               className="flex-1 bg-[#14121a] border border-[#2d2a37] focus:border-[#ff6a3d] rounded-lg px-2.5 py-1 text-[11px] font-mono text-zinc-200 placeholder:text-zinc-500 focus:outline-none"
             />
+            {canResume && (
+              <button
+                type="button"
+                onClick={() => handleStart(selectedCmd, true)}
+                className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#24212c] hover:bg-[#2d2a37] text-zinc-100 border border-[#2d2a37] font-medium text-xs shrink-0"
+                title="Continuer la dernière conversation de cette IA dans ce projet"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reprendre</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleStart(selectedCmd)}
               className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] text-white font-medium text-xs shadow-[0_0_20px_-3px_rgba(255,106,61,0.55)] transition-all cursor-pointer shrink-0"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Start {selectedCmd}</span>
+              <span>{canResume ? 'Nouvelle conversation' : 'Démarrer'}</span>
             </button>
           </div>
         </div>

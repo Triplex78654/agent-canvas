@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme, Notification } = require('electron');
 const path = require('path');
 const os = require('os');
 const { fileURLToPath } = require('url');
@@ -6,12 +6,12 @@ const fs = require('fs');
 const { PtyManager, detectInstalledClis } = require('./ptyManager.cjs');
 const { runGitSafely } = require('./gitStatus.cjs');
 const worktrees = require('./worktrees.cjs');
+const { readClaudeUsage } = require('./claudeSessions.cjs');
 
 // Test modes (they click in the interface and start a console by themselves) only exist in development:
 // the installed app ignores these flags.
-const VISUAL_TEST_MODE = !app.isPackaged && process.argv.includes('--visual-test');
 const SMOKE_TEST_MODE = !app.isPackaged && process.argv.includes('--smoke-test');
-const ISOLATED_TEST_MODE = VISUAL_TEST_MODE || SMOKE_TEST_MODE;
+const ISOLATED_TEST_MODE = SMOKE_TEST_MODE;
 const TEST_DATA_DIR = path.join(os.tmpdir(), `agent-canvas-test-${process.pid}`);
 const ALLOWED_COMMAND_TYPES = new Set([
   'agy', 'claude', 'codex', 'gemini', 'qwen', 'ollama', 'kimi', 'deepseek', 'aider', 'opencode', 'shell',
@@ -213,128 +213,7 @@ function createWindow() {
   });
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
-  if (VISUAL_TEST_MODE) {
-    const screenshotPath =
-      process.env.TEST_SCREENSHOT_PATH ||
-      path.join(TEST_DATA_DIR, 'visual-test.png');
-
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
-    mainWindow.webContents.once('did-finish-load', async () => {
-      console.log('=== DEBUT DU TEST E2E AGENT CANVAS ===');
-      const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-
-      try {
-        // Wait up to 4s for React Flow to finish measuring and rendering ConsoleNodes
-        for (let i = 0; i < 40; i++) {
-          const ready = await mainWindow.webContents.executeJavaScript(`
-            Boolean(document.querySelector('.react-flow__node-consoleNode button[title*="Démarrer"]'))
-          `);
-          if (ready) break;
-          await delay(100);
-        }
-
-        // Step 1: Start Console 1 (terminal) and select "Antigravity (Argon 4)" on Console 2
-        const res1 = await mainWindow.webContents.executeJavaScript(`
-          (() => {
-            const consoles = document.querySelectorAll('.react-flow__node-consoleNode');
-            const agyCard = Array.from(consoles[1]?.querySelectorAll('button') || []).find(b => b.innerText.includes('Antigravity (Argon 4)'));
-            if (agyCard) agyCard.click();
-            const startBtn = consoles[0]?.querySelector('button[title*="Démarrer"]');
-            if (startBtn) {
-              startBtn.click();
-              return 'PASS (Console 1 démarrée + Console 2 sur Antigravity Argon 4)';
-            }
-            return 'FAIL';
-          })()
-        `);
-        console.log('[TEST 1/6] Demarrage Console 1 + Selection Antigravity Argon 4 Console 2 :', res1);
-        await delay(500);
-
-        // Step 2: Test Toolbar Popovers (Presets, Memory, Quota gauge & Clés API modal)
-        const res2 = await mainWindow.webContents.executeJavaScript(`
-          (async () => {
-            const wait = (ms) => new Promise(r => setTimeout(r, ms));
-            const clickBtn = (txt) => {
-              const b = Array.from(document.querySelectorAll('button')).find(el => el.innerText.trim().includes(txt));
-              if (b) { b.click(); return true; }
-              return false;
-            };
-            const openedPresets = clickBtn('Presets');
-            await wait(100);
-            const hasPresetItems = document.body.innerText.includes('Squad Duo + Orchestrateur');
-            const openedMemory = clickBtn('Memory');
-            await wait(100);
-            const hasMemoryBox = Boolean(document.querySelector('textarea[placeholder*="Consignes globales"]'));
-            clickBtn('Memory');
-            await wait(80);
-            const openedApiKeys = clickBtn('Clés API');
-            await wait(100);
-            const hasApiKeysModal = document.body.innerText.includes('Mes Clés API Personnelles');
-            clickBtn('Annuler');
-            await wait(80);
-            const hasQuotaBars = document.body.innerText.includes('Limite & Quotas');
-            return { openedPresets, hasPresetItems, openedMemory, hasMemoryBox, openedApiKeys, hasApiKeysModal, hasQuotaBars };
-          })()
-        `);
-        console.log('[TEST 2/6] Barre d outils (Presets, Memory, Clés API & Quotas) :', JSON.stringify(res2));
-
-        // Step 3: Test @ Command Bar Autocomplete
-        const res3 = await mainWindow.webContents.executeJavaScript(`
-          (() => {
-            const cmdInput = document.querySelector('input[placeholder*="Tape @"]');
-            if (!cmdInput) return { ok: false };
-            const nativeInputSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-            nativeInputSetter.call(cmdInput, '@');
-            cmdInput.dispatchEvent(new Event('input', { bubbles: true }));
-            const mentionCount = Array.from(document.querySelectorAll('button')).filter(b => b.innerText.includes('@')).length;
-            return { ok: mentionCount >= 4, mentionCount };
-          })()
-        `);
-        console.log('[TEST 3/6] Barre de commande @ Autocompletion :', JSON.stringify(res3));
-        await delay(600);
-
-        // Step 4: Verify DOM, Active PTY Sessions, Persistence JSON & Restart Safety
-        const domReport = await mainWindow.webContents.executeJavaScript(`
-          ({
-            teamNodes: document.querySelectorAll('.react-flow__node-teamNode').length,
-            orchestratorNodes: document.querySelectorAll('.react-flow__node-orchestratorNode').length,
-            consoleNodes: document.querySelectorAll('.react-flow__node-consoleNode').length,
-            activeXterms: document.querySelectorAll('.xterm').length,
-            cableEdges: document.querySelectorAll('.react-flow__edge-animatedCable, .react-flow__edge').length,
-            teamHeader: Array.from(document.querySelectorAll('.react-flow__node-teamNode .team-drag-handle')).map(el => el.innerText.replace(/\\n+/g, ' '))[0] || ''
-          })
-        `);
-        console.log('[TEST 4/6] Rendu Canvas, Equipe, Cable & Terminaux xterm :', JSON.stringify(domReport));
-
-        const activePtyCount = ptyManager ? ptyManager.sessions.size : 0;
-        console.log('[TEST 5/6] Sessions PTY reelles actives dans Electron :', activePtyCount);
-
-        const persisted = loadPersistedState();
-        const allSafeIdleOnRestart =
-          persisted.exists &&
-          Array.isArray(persisted.state?.nodes) &&
-          persisted.state.nodes
-            .filter((n) => n.type === 'consoleNode')
-            .every((n) => n.started === false && n.status === 'idle');
-
-        console.log('[TEST 6/6] Persistance JSON & Securite au redemarrage (started=false) :', {
-          fileExists: persisted.exists,
-          filePath: persisted.filePath,
-          savedNodesCount: persisted.state?.nodes?.length || 0,
-          allSafeIdleOnRestart,
-        });
-
-        const image = await mainWindow.webContents.capturePage();
-        fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
-        fs.writeFileSync(screenshotPath, image.toPNG());
-        console.log('=== TOUS LES TESTS SONT TERMINES AVEC SUCCES ===');
-      } catch (err) {
-        console.error('[TEST E2E Erreur]', err);
-      }
-      if (ptyManager) ptyManager.killAll();
-      setTimeout(() => app.exit(0), 250);
-    });
-  } else if (SMOKE_TEST_MODE) {
+  if (SMOKE_TEST_MODE) {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
     mainWindow.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
@@ -386,8 +265,12 @@ ipcMain.handle('pty:spawn', async (event, payload) => {
   if (!ptyManager) return { ok: false };
   let cwd = options.cwd;
   if (options.separateFolder === true && cwd && commandType !== 'shell') {
-    const label = typeof options.label === 'string' ? options.label : '';
-    const folder = await worktrees.prepareWorktree(getWorktreesDir(), cwd, id, commandType, label);
+    // An AI that reviews or continues another one's work shares its folder.
+    const owner = options.folder && typeof options.folder === 'object' ? options.folder : {};
+    const ownerId = isValidSessionId(owner.id) ? owner.id : id;
+    const ownerType = ALLOWED_COMMAND_TYPES.has(owner.commandType) ? owner.commandType : commandType;
+    const label = typeof owner.label === 'string' ? owner.label : '';
+    const folder = await worktrees.prepareWorktree(getWorktreesDir(), cwd, ownerId, ownerType, label);
     // Never falls back to the shared folder: the user asked for the AIs to be kept apart.
     if (!folder.ok) return folder;
     cwd = folder.path;
@@ -401,6 +284,8 @@ ipcMain.handle('pty:spawn', async (event, payload) => {
     rows: Number.isFinite(options.rows) ? Math.max(1, Math.min(300, Math.floor(options.rows))) : 24,
     forceRestart: options.forceRestart === true,
     replayHistory: options.replayHistory === true,
+    sessionId: typeof options.sessionId === 'string' ? options.sessionId : undefined,
+    resume: options.resume === true,
   });
 });
 
@@ -515,6 +400,25 @@ handleWorktree('worktree:list', worktrees.listWorktrees);
 handleWorktree('worktree:diff', worktrees.diffWorktree);
 handleWorktree('worktree:merge', worktrees.mergeWorktree);
 handleWorktree('worktree:remove', worktrees.removeWorktree);
+
+ipcMain.handle('usage:claude', (event, sessionId) => (isTrustedIpc(event) ? readClaudeUsage(sessionId) : null));
+
+ipcMain.handle('app:notify', (event, payload) => {
+  if (!isTrustedIpc(event) || !Notification.isSupported()) return false;
+  const notification = new Notification({
+    title: String(payload?.title || 'Agent Canvas').slice(0, 120),
+    body: String(payload?.body || '').slice(0, 300),
+    silent: true,
+  });
+  notification.on('click', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+  notification.show();
+  return true;
+});
 
 ipcMain.handle('window:setDesktopGlass', (event, enabled) => {
   if (!isTrustedIpc(event) || typeof enabled !== 'boolean') return false;
@@ -644,6 +548,8 @@ app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
   // The system's glass is light or dark like the app: the interface is always dark.
   nativeTheme.themeSource = 'dark';
+  // Windows only shows notifications of an app it can name.
+  if (process.platform === 'win32') app.setAppUserModelId('com.triplex78654.agentcanvas');
   createWindow();
   setupAutoUpdates();
 

@@ -23,10 +23,13 @@ export interface ConsoleNodeData extends Record<string, unknown> {
   teamId?: string;
   restoredFromDisk?: boolean;
   pendingPrompt?: string;
-  promptsSent?: number;
-  estimatedTokens?: number;
-  tokenLimit?: number;
-  rateLimitWarning?: string;
+  /** Something was asked to this AI: its conversation can be resumed. */
+  hasConversation?: boolean;
+  /** Claude Code conversation, and the folder it belongs to. */
+  sessionId?: string;
+  sessionKey?: string;
+  /** Console whose separate folder is used (an AI that reviews or continues another one's work). */
+  folderOwner?: FolderOwner;
   /** Message affiché quand la CLI attend une réponse de l'utilisateur (confiance du dossier, connexion…). */
   attentionRequired?: string;
   /** Dossier de travail (projet) dans lequel la console est lancée. */
@@ -72,7 +75,25 @@ export interface TeamNodeData extends Record<string, unknown> {
   ) => void;
 }
 
-export type TeamCollabMode = 'split' | 'relay' | 'debate' | 'parallel' | 'gate';
+export type TeamCollabMode = 'split' | 'relay' | 'match' | 'review' | 'debate' | 'parallel';
+
+/** Older saves call the review mode "gate". */
+export const readCollabMode = (saved: unknown): TeamCollabMode =>
+  saved === 'gate' ? 'review' : ['split', 'relay', 'match', 'review', 'debate', 'parallel'].includes(saved as string) ? (saved as TeamCollabMode) : 'split';
+
+export interface FolderOwner {
+  id: string;
+  commandType: AgentCommandType;
+  label: string;
+}
+
+/** Tokens written by Claude Code in the file of a conversation. */
+export interface ClaudeUsage {
+  messages: number;
+  input: number;
+  output: number;
+  cached: number;
+}
 
 export interface OrchestratorNodeData extends Record<string, unknown> {
   label: string;
@@ -82,6 +103,9 @@ export interface OrchestratorNodeData extends Record<string, unknown> {
   collabMode?: TeamCollabMode;
   lastBroadcastPrompt?: string;
   lastBroadcastAt?: string;
+  /** Outcome of the last mission ("Validé par…"). */
+  lastResult?: string;
+  onCompareMatch?: (teamId: string) => void;
   /** Example mission shown in the mission box (starter team). Not saved. */
   suggestedPrompt?: string;
   onBroadcastToTeam?: (
@@ -123,9 +147,9 @@ export interface PersistedNodeRecord {
   customCommand?: string;
   teamNumber?: number;
   teamId?: string;
-  promptsSent?: number;
-  estimatedTokens?: number;
-  tokenLimit?: number;
+  hasConversation?: boolean;
+  sessionId?: string;
+  sessionKey?: string;
   // Specific data fields
   summaryContent?: string;
   projectPath?: string;
@@ -222,6 +246,7 @@ export interface GitStatusResult {
 
 export interface AgentFolder {
   branch: string;
+  consoleId: string;
   label: string;
   changedFiles: number;
 }
@@ -230,6 +255,8 @@ export interface AgentCanvasBridge {
   platform: string;
   desktopGlass?: { supported: boolean; active: boolean };
   setDesktopGlass?: (enabled: boolean) => Promise<boolean>;
+  getClaudeUsage?: (sessionId: string) => Promise<ClaudeUsage | null>;
+  notify?: (title: string, body: string) => Promise<boolean>;
   relaunchApp?: () => Promise<boolean>;
   listAgentFolders?: (projectPath: string) => Promise<{ ok: boolean; error?: string; items?: AgentFolder[] }>;
   diffAgentFolder?: (projectPath: string, branch: string) => Promise<{ ok: boolean; error?: string; diff?: string; truncated?: boolean }>;
@@ -244,7 +271,9 @@ export interface AgentCanvasBridge {
       rows?: number;
       cwd?: string;
       separateFolder?: boolean;
-      label?: string;
+      folder?: FolderOwner;
+      sessionId?: string;
+      resume?: boolean;
       replayHistory?: boolean;
     }
   ) => Promise<{ ok: boolean; mode?: string; shell?: string; reused?: boolean; error?: string }>;

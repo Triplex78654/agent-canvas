@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('agentCanvasAPI', {
     active: process.argv.includes('--desktop-glass-active'),
   },
   setDesktopGlass: (enabled) => ipcRenderer.invoke('window:setDesktopGlass', enabled),
+  getClaudeUsage: (sessionId) => ipcRenderer.invoke('usage:claude', sessionId),
+  notify: (title, body) => ipcRenderer.invoke('app:notify', { title, body }),
   relaunchApp: () => ipcRenderer.invoke('app:relaunch'),
   listAgentFolders: (projectPath) => ipcRenderer.invoke('worktree:list', { projectPath }),
   diffAgentFolder: (projectPath, branch) => ipcRenderer.invoke('worktree:diff', { projectPath, branch }),

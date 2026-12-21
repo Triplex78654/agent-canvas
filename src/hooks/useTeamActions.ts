@@ -5,7 +5,10 @@ import {
   AgentReplyRecord,
   TeamPlanningMember,
   buildProjectPlanningPrompt,
-  buildSplitTaskAssignments,
+  buildFallbackTasks,
+  buildFixPrompt,
+  buildReviewPrompt,
+  parseReviewVerdict,
   formatTeamSynthesisPrompt,
   formatTeammateRelayPrompt,
   getLatestAgentReply,
@@ -15,7 +18,8 @@ import {
   playCanvasSound,
   recordInterAgentMessage,
 } from '../services/teamCollabBus';
-import type { ConsoleNodeData, OrchestratorNodeData, TeamCollabMode } from '../types';
+import { readCollabMode } from '../types';
+import type { ConsoleNodeData, FolderOwner, OrchestratorNodeData, TeamCollabMode } from '../types';
 import {
   DEFAULT_HEIGHT,
   DEFAULT_WIDTH,
@@ -25,6 +29,9 @@ import {
   TEAM_PADDING_X,
   computeTeamGridMetrics,
 } from '../lib/canvasLayout';
+
+/** A reviewer can send the work back this many times before the user decides. */
+const MAX_CORRECTIONS = 2;
 
 type SetState<T> = React.Dispatch<React.SetStateAction<T>>;
 
@@ -51,10 +58,11 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         maxSteps: number;
         completedMemberIds?: Set<string>;
         repliesByMemberId?: Map<string, AgentReplyRecord>;
-        phase?: 'planning' | 'work';
+        phase?: 'planning' | 'work' | 'final';
+        /** Review mode: corrections already asked. */
+        corrections?: number;
         members?: TeamPlanningMember[];
         plannedTasks?: Map<string, string>;
-        fallbackAssignments?: ReturnType<typeof buildSplitTaskAssignments>;
       }
     >
   >({});
@@ -349,7 +357,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         const orchData = orchNode?.data as unknown as
           | OrchestratorNodeData
           | undefined;
-        const mode: TeamCollabMode = orchData?.collabMode || 'relay';
+        const mode: TeamCollabMode = readCollabMode(orchData?.collabMode || 'relay');
 
         // Only AI consoles receive the relay (a system shell would execute it as commands).
         const recipients = teamMembers.filter((m) => m.id !== sourceNode!.id && isAiMember(m));
@@ -473,7 +481,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           fromCommandType: 'orchestrator',
           toNodeId: leadMember.id,
           toLabel: leadData.label || 'Agent 1 (Lead)',
-          summaryText: `🧩 Synthèse & assemblage de toutes les parties pour : "${originalBrief.slice(
+          summaryText: `Synthèse & assemblage de toutes les parties pour : "${originalBrief.slice(
             0,
             120
           )}"`,
@@ -502,6 +510,35 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
     [setNodes, triggerTeamPulse]
   );
 
+  /** The team is done: shown on its orchestrator, and told to the app (sound, notification, comparison). */
+  const finishMission = useCallback(
+    (teamId: string, mode: TeamCollabMode, result: string) => {
+      delete activeWorkflowsRef.current[teamId];
+      playCanvasSound('complete');
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.type === 'orchestratorNode' && (n.data as unknown as OrchestratorNodeData).teamId === teamId
+            ? { ...n, data: { ...n.data, lastResult: result } }
+            : n
+        )
+      );
+      window.dispatchEvent(new CustomEvent('agent-canvas-team-finished', { detail: { teamId, mode, result } }));
+    },
+    [setNodes]
+  );
+
+  const sendPromptTo = useCallback(
+    (nodeId: string, prompt: string) =>
+      setNodes((nds) =>
+        nds.map((n) => {
+          if (n.id !== nodeId) return n;
+          markConsoleStarted(n.id, true);
+          return { ...n, data: { ...n.data, started: true, paused: false, restoredFromDisk: false, status: 'running', pendingPrompt: prompt } };
+        })
+      ),
+    [setNodes]
+  );
+
   // Listen for automatic inter-AI relay/debate steps AND manual "Relayer" button clicks from ConsoleNode headers
   useEffect(() => {
     const onReplyRecorded = (event: Event) => {
@@ -516,23 +553,14 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         const leadId = workflow.orderedMemberIds[0];
         if (record.nodeId !== leadId || !workflow.members?.length) return;
 
-        const heuristicAssignments =
-          workflow.fallbackAssignments ||
-          buildSplitTaskAssignments(workflow.originalBrief, workflow.members);
-        const fallbackTaskById = new Map(
-          heuristicAssignments.map((assignment) => [
-            assignment.nodeId,
-            assignment.subTaskDescription,
-          ])
-        );
+        const fallbackTasks = buildFallbackTasks(workflow.originalBrief, workflow.members);
         const plannedTasks =
           parseProjectTaskPlan(record.text, workflow.members) || new Map<string, string>();
         for (const member of workflow.members) {
           if (!plannedTasks.has(member.id)) {
             plannedTasks.set(
               member.id,
-              fallbackTaskById.get(member.id) ||
-                `Contribue à la mission et vérifie le résultat de l'équipe : ${workflow.originalBrief}`
+              fallbackTasks.get(member.id) || workflow.originalBrief
             );
           }
         }
@@ -565,7 +593,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
             fromCommandType: record.commandType,
             toNodeId: member.id,
             toLabel: member.label,
-            summaryText: `📋 Tâche attribuée par le chef de projet : ${plannedTasks.get(member.id)?.slice(0, 200)}`,
+            summaryText: `Tâche attribuée par le chef de projet : ${plannedTasks.get(member.id)?.slice(0, 200)}`,
             timestamp,
           });
         }
@@ -591,6 +619,71 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         return;
       }
 
+      if (workflow.phase === 'final') {
+        if (record.nodeId === workflow.orderedMemberIds[0]) {
+          finishMission(record.teamId, 'split', `Résultat assemblé par ${record.label}`);
+        }
+        return;
+      }
+
+      if (workflow.mode === 'match' || workflow.mode === 'parallel') {
+        if (!workflow.orderedMemberIds.includes(record.nodeId)) return;
+        workflow.completedMemberIds ||= new Set<string>();
+        workflow.completedMemberIds.add(record.nodeId);
+        if (workflow.completedMemberIds.size >= workflow.orderedMemberIds.length) {
+          finishMission(
+            record.teamId,
+            workflow.mode,
+            workflow.mode === 'match' ? 'Match terminé : compare et garde le meilleur' : 'Toutes les IA ont répondu'
+          );
+        }
+        return;
+      }
+
+      if (workflow.mode === 'review') {
+        const reviewerId = workflow.orderedMemberIds[workflow.orderedMemberIds.length - 1];
+        const lastWorkerId = workflow.orderedMemberIds[workflow.orderedMemberIds.length - 2];
+        const labelOf = (id: string) => workflow.members?.find((m) => m.id === id)?.label || 'Coéquipier';
+        const tell = (toId: string, summaryText: string) =>
+          recordInterAgentMessage({
+            id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            teamId: record.teamId!,
+            fromNodeId: record.nodeId,
+            fromLabel: record.label,
+            fromCommandType: record.commandType,
+            toNodeId: toId,
+            toLabel: labelOf(toId),
+            summaryText,
+            timestamp: new Date().toLocaleTimeString(),
+          });
+        if (record.nodeId === reviewerId && workflow.phase === 'work') {
+          workflow.phase = undefined;
+          const verdict = parseReviewVerdict(record.text);
+          if (verdict !== 'changes') {
+            finishMission(record.teamId, 'review', verdict ? `Validé par ${record.label}` : `Relu par ${record.label}, sans verdict clair : lis sa réponse`);
+          } else if ((workflow.corrections || 0) >= MAX_CORRECTIONS) {
+            finishMission(record.teamId, 'review', `${record.label} demande encore des corrections : à toi de décider`);
+          } else {
+            workflow.corrections = (workflow.corrections || 0) + 1;
+            tell(lastWorkerId, `Corrections demandées (${workflow.corrections}/${MAX_CORRECTIONS})`);
+            playCanvasSound('relay');
+            triggerTeamPulse(record.teamId);
+            sendPromptTo(lastWorkerId, buildFixPrompt(record.label, record.text, workflow.originalBrief));
+          }
+          return;
+        }
+        if (record.nodeId === lastWorkerId && workflow.phase !== 'work' && workflow.currentStepIndex >= workflow.orderedMemberIds.length - 2) {
+          workflow.phase = 'work';
+          tell(reviewerId, record.text.slice(0, 260));
+          playCanvasSound('relay');
+          triggerTeamPulse(record.teamId);
+          sendPromptTo(reviewerId, buildReviewPrompt(record.label, record.text, workflow.originalBrief));
+          return;
+        }
+        // Several workers: they pass the work along like a relay, until the reviewer.
+        if (workflow.currentStepIndex >= workflow.orderedMemberIds.length - 2) return;
+      }
+
       if (workflow.mode === 'split') {
         if (!workflow.orderedMemberIds.includes(record.nodeId)) return;
         workflow.completedMemberIds ||= new Set<string>();
@@ -605,7 +698,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           return;
         }
 
-        delete activeWorkflowsRef.current[record.teamId];
+        workflow.phase = 'final';
         const parts = workflow.orderedMemberIds
           .map((memberId) => workflow.repliesByMemberId?.get(memberId))
           .filter((reply): reply is AgentReplyRecord => Boolean(reply))
@@ -629,10 +722,10 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           fromCommandType: 'orchestrator',
           toNodeId: leadId,
           toLabel: parts[0].label,
-          summaryText: `🧩 Toutes les parties sont terminées. Assemblage final de : "${workflow.originalBrief.slice(0, 120)}"`,
+          summaryText: `Toutes les parties sont terminées. Assemblage final de : "${workflow.originalBrief.slice(0, 120)}"`,
           timestamp: new Date().toLocaleTimeString(),
         });
-        playCanvasSound('complete');
+        playCanvasSound('relay');
         triggerTeamPulse(record.teamId);
         setNodes((nds) =>
           nds.map((node) => {
@@ -661,7 +754,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
       if (record.nodeId !== expectedSenderId) return;
 
       if (workflow.currentStepIndex >= workflow.maxSteps) {
-        delete activeWorkflowsRef.current[record.teamId];
+        finishMission(record.teamId, workflow.mode, `Dernière réponse : ${record.label}`);
         return;
       }
 
@@ -670,13 +763,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         workflow.orderedMemberIds[
           workflow.currentStepIndex % workflow.orderedMemberIds.length
         ];
-      const isFinalStep = workflow.currentStepIndex >= workflow.maxSteps;
-      if (isFinalStep) {
-        delete activeWorkflowsRef.current[record.teamId];
-        playCanvasSound('complete');
-      } else {
-        playCanvasSound('relay');
-      }
+      playCanvasSound('relay');
 
       triggerTeamPulse(record.teamId);
 
@@ -700,8 +787,6 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         const stepInstruction =
           workflow.mode === 'debate'
             ? `Débat IA : examine la réponse de ${record.label}, challenge ou enrichis sa proposition pour la mission "${workflow.originalBrief}".`
-            : workflow.mode === 'gate'
-            ? `🛡️ Revue de Sécurité & Validation de Code : analyse critique, vérifie les failles, régressions et autorise/rejette la mise en prod pour la mission "${workflow.originalBrief}".`
             : `Relais IA : prends le relais de ${record.label} et réalise ta partie pour la mission "${workflow.originalBrief}".`;
 
         const relayPrompt = formatTeammateRelayPrompt(
@@ -755,7 +840,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         onManualRelayFromNode as EventListener
       );
     };
-  }, [handleTriggerTeamRelay, setNodes, triggerTeamPulse]);
+  }, [finishMission, handleTriggerTeamRelay, sendPromptTo, setNodes, triggerTeamPulse]);
 
   // Broadcast prompt from Orchestrator to consoles in the linked Team (supports 'relay', 'debate', and 'parallel' modes)
   const handleBroadcastToTeam = useCallback(
@@ -769,7 +854,33 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
       triggerTeamPulse(teamId);
       playCanvasSound('success');
 
-      setNodes((nds) => {
+      setNodes((current) => {
+        const target = current.find(
+          (n) => n.type === 'orchestratorNode' && (n.data as unknown as OrchestratorNodeData).teamId === teamId
+        );
+        const chosenMode = explicitMode || readCollabMode(target?.data.collabMode);
+        const aiMembers = current.filter(
+          (n) =>
+            n.type === 'consoleNode' &&
+            n.parentId === teamId &&
+            acceptsAutomaticPrompts((n.data as unknown as ConsoleNodeData).commandType)
+        );
+        const first = aiMembers[0];
+        const firstConsole = first?.data as unknown as ConsoleNodeData | undefined;
+        // One after the other: the AIs share the first one's folder. All at once: each has its own.
+        const sharedFolder: FolderOwner | undefined =
+          first && firstConsole && ['relay', 'review', 'debate'].includes(chosenMode)
+            ? { id: first.id, commandType: firstConsole.commandType, label: firstConsole.label }
+            : undefined;
+        const nds = current.map((n) => {
+          if (n === target) return { ...n, data: { ...n.data, lastResult: undefined } };
+          if (aiMembers.includes(n)) return { ...n, data: { ...n.data, folderOwner: sharedFolder } };
+          // A match only makes sense if the AIs cannot overwrite each other.
+          if (chosenMode === 'match' && n.type === 'workspaceNode' && n.data.projectPath) {
+            return { ...n, data: { ...n.data, separateFolders: true } };
+          }
+          return n;
+        });
         const orchNode = nds.find(
           (n) =>
             n.type === 'orchestratorNode' &&
@@ -779,7 +890,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           | OrchestratorNodeData
           | undefined;
         const mode: TeamCollabMode =
-          explicitMode || orchData?.collabMode || 'split';
+          explicitMode || readCollabMode(orchData?.collabMode);
 
         // Missions are written for AIs: system shell consoles of the team never receive them.
         const teamConsoles = nds.filter(
@@ -806,7 +917,6 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
               commandType: data.commandType || 'claude',
             };
           });
-          const fallbackAssignments = buildSplitTaskAssignments(prompt, planningMembers);
           const leadId = planningMembers[0].id;
           activeWorkflowsRef.current[teamId] = {
             teamId,
@@ -817,7 +927,6 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
             maxSteps: 0,
             phase: 'planning',
             members: planningMembers,
-            fallbackAssignments,
           };
 
           recordInterAgentMessage({
@@ -828,7 +937,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
             fromCommandType: 'orchestrator',
             toNodeId: leadId,
             toLabel: planningMembers[0].label,
-            summaryText: `🧭 Le chef de projet analyse la mission et prépare les tâches pour ${planningMembers.length} agents.`,
+            summaryText: `Le chef de projet analyse la mission et prépare les tâches pour ${planningMembers.length} agents.`,
             timestamp,
           });
           const planningPrompt = buildProjectPlanningPrompt(prompt, planningMembers);
@@ -870,35 +979,12 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
 
         // Configure automatic inter-AI workflow for 'relay', 'debate', or 'gate' when 2+ members are in the team
         if (
-          (mode === 'relay' || mode === 'debate' || mode === 'gate') &&
+          (mode === 'relay' || mode === 'debate' || mode === 'review') &&
           targetMembers.length >= 2
         ) {
-          let orderedIds = targetMembers.map((m) => m.id);
-          if (mode === 'gate') {
-            // Ensure security/audit specialist is the final gatekeeper
-            const isAuditor = (m: Node) => {
-              const cd = m.data as unknown as ConsoleNodeData;
-              const cmd = (cd.commandType || '').toLowerCase();
-              const label = (cd.label || '').toLowerCase();
-              return (
-                cmd === 'deepseek' ||
-                cmd === 'gemini' ||
-                label.includes('audit') ||
-                label.includes('sécurité') ||
-                label.includes('security') ||
-                label.includes('review') ||
-                label.includes('validateur')
-              );
-            };
-            const auditors = targetMembers.filter(isAuditor);
-            const workers = targetMembers.filter((m) => !isAuditor(m));
-            if (auditors.length > 0 && workers.length > 0) {
-              orderedIds = [...workers.map((m) => m.id), ...auditors.map((m) => m.id)];
-            }
-          }
-
+          const orderedIds = targetMembers.map((m) => m.id);
           const maxSteps =
-            mode === 'relay' || mode === 'gate'
+            mode === 'relay' || mode === 'review'
               ? orderedIds.length - 1
               : Math.max(2, orderedIds.length);
 
@@ -909,6 +995,10 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
             orderedMemberIds: orderedIds,
             currentStepIndex: 0,
             maxSteps,
+            members: targetMembers.map((m) => {
+              const d = m.data as unknown as ConsoleNodeData;
+              return { id: m.id, label: d.label || 'Agent', commandType: d.commandType || 'claude' };
+            }),
           };
 
           const firstMemberId = orderedIds[0];
@@ -921,8 +1011,8 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           const modeBadge =
             mode === 'relay'
               ? 'Relais IA'
-              : mode === 'gate'
-              ? 'Gate & Revue Sécurité'
+              : mode === 'review'
+              ? 'Relecture'
               : 'Débat IA';
 
           recordInterAgentMessage({
@@ -940,8 +1030,8 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           const firstAgentPrompt =
             mode === 'relay'
               ? `[MISSION D'ÉQUIPE · RELAIS IA (Étape 1/${orderedIds.length}, ta réponse sera transmise automatiquement à ${secondData.label})] ${prompt}`
-              : mode === 'gate'
-              ? `[MISSION D'ÉQUIPE · CODE & GATE DE SÉCURITÉ (Étape 1/${orderedIds.length}, ta proposition sera auditée et validée par ${secondData.label})] ${prompt}`
+              : mode === 'review'
+              ? `[MISSION D'ÉQUIPE] ${prompt} — Fais le travail, vérifie-le, puis résume ce que tu as changé : une autre IA va le relire.`
               : `[MISSION D'ÉQUIPE · DÉBAT IA (Tour 1, propose ton approche à ${secondData.label} pour qu'il la challenge)] ${prompt}`;
 
           return nds.map((node) => {
@@ -984,8 +1074,22 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           });
         }
 
-        // Parallel mode (or single-agent team): send prompt simultaneously to all members
+        // Match and parallel modes (or a team of one): everyone gets the mission at the same time.
         delete activeWorkflowsRef.current[teamId];
+        if (targetMembers.length > 0) {
+          activeWorkflowsRef.current[teamId] = {
+            teamId,
+            mode: mode === 'match' ? 'match' : 'parallel',
+            originalBrief: prompt,
+            orderedMemberIds: targetMembers.map((m) => m.id),
+            currentStepIndex: 0,
+            maxSteps: 0,
+          };
+        }
+        const sentPrompt =
+          mode === 'match' && targetMembers.length > 1
+            ? `${prompt} — Travaille seul, dans le dossier où tu es : d'autres IA font la même tâche de leur côté et le meilleur résultat sera gardé. Termine par un court résumé de ce que tu as fait.`
+            : prompt;
 
         return nds.map((node) => {
           if (
@@ -1011,7 +1115,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
                 ...node,
                 data: {
                   ...node.data,
-                  pendingPrompt: prompt,
+                  pendingPrompt: sentPrompt,
                 },
               };
             } else if (autoStartIdle) {
@@ -1024,7 +1128,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
                   paused: false,
                   restoredFromDisk: false,
                   status: 'running',
-                  pendingPrompt: prompt,
+                  pendingPrompt: sentPrompt,
                 },
               };
             }

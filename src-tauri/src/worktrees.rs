@@ -12,6 +12,7 @@ const MAX_DIFF: usize = 400 * 1024;
 #[serde(rename_all = "camelCase")]
 pub struct AgentFolder {
     pub branch: String,
+    pub console_id: String,
     pub label: String,
     pub changed_files: usize,
 }
@@ -87,6 +88,11 @@ pub fn prepare(base: &Path, project: &Path, console_id: &str, command: &str, lab
     let dir = p.dir.join(&slug);
     let branch = format!("agent/{slug}");
     if dir.join(".git").exists() {
+        // Nothing of its own left in the folder: it follows the project's latest commit.
+        if git(&dir, &["status", "--porcelain"]).out.trim().is_empty() {
+            let head = git(&p.root, &["rev-parse", "HEAD"]).out.trim().to_string();
+            git(&dir, &["merge", "--ff-only", &head]);
+        }
         return Ok((dir, branch));
     }
     fs::create_dir_all(&p.dir).map_err(|e| e.to_string())?;
@@ -101,6 +107,7 @@ pub fn prepare(base: &Path, project: &Path, console_id: &str, command: &str, lab
     if !added.ok {
         return Err(format!("Création du dossier séparé impossible : {}", head_of(&added.err)));
     }
+    git(&p.root, &["config", &format!("branch.{branch}.agentCanvasConsole"), console_id]);
     let label: String = label.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
     if !label.is_empty() {
         git(&p.root, &["config", &format!("branch.{branch}.description"), &label]);
@@ -122,7 +129,8 @@ pub fn list(base: &Path, project: &Path) -> Result<Vec<AgentFolder>, String> {
         let untracked = git(&dir, &["ls-files", "--others", "--exclude-standard"]).out;
         let files: HashSet<&str> = tracked.lines().chain(untracked.lines()).filter(|l| !l.is_empty()).collect();
         let label = git(&p.root, &["config", "--get", &format!("branch.{branch}.description")]).out.trim().to_string();
-        items.push(AgentFolder { label: if label.is_empty() { slug } else { label }, branch, changed_files: files.len() });
+        let console_id = git(&p.root, &["config", "--get", &format!("branch.{branch}.agentCanvasConsole")]).out.trim().to_string();
+        items.push(AgentFolder { console_id, label: if label.is_empty() { slug } else { label }, branch, changed_files: files.len() });
     }
     items.sort_by(|a, b| a.branch.cmp(&b.branch));
     Ok(items)
@@ -223,7 +231,7 @@ mod tests {
         fs::write(two.join("a.txt"), "two\n").unwrap();
         assert_eq!(fs::read_to_string(f.project.join("a.txt")).unwrap(), "one\n");
         let items = list(&f.base, &f.project).unwrap();
-        assert_eq!(items[0], AgentFolder { branch: one_branch.clone(), label: "Claude Architect".into(), changed_files: 1 });
+        assert_eq!(items[0], AgentFolder { branch: one_branch.clone(), console_id: "c1".into(), label: "Claude Architect".into(), changed_files: 1 });
         assert!(diff(&f.base, &f.project, &one_branch).unwrap().0.contains("+from one"));
         merge(&f.base, &f.project, &one_branch).unwrap();
         merge(&f.base, &f.project, &two_branch).unwrap();

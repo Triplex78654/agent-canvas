@@ -33,6 +33,19 @@ fs.writeFileSync(
   path.join(project, 'fake-ai.cjs'),
   "require('fs').writeFileSync('ai.txt', 'written by the AI\\n'); setTimeout(() => {}, 5000);\n"
 );
+// Two chatty AIs for the team modes: they answer each line they receive.
+fs.writeFileSync(
+  path.join(project, 'fake-team.cjs'),
+  `const fs = require('fs'); const name = process.argv[2]; let reviews = 0;
+const say = (t) => console.log(t + '\\n> ');
+say('Bonjour, je suis ' + name);
+require('readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  if (line.includes('[RELECTURE]')) return say(reviews++ ? 'Le correctif est bien en place. VERDICT VALIDÉ' : 'Il manque le correctif. VERDICT À CORRIGER : ajoute fix.txt');
+  if (line.includes('[CORRECTIONS]')) { fs.writeFileSync('fix.txt', 'corrected'); return say('Le correctif demandé est ajouté dans fix.txt'); }
+  if (line.trim()) { fs.writeFileSync('result.txt', 'version of ' + name + '\\n'); say('Mission terminée par ' + name + ', le fichier est écrit'); }
+});
+`
+);
 git('add', '.');
 git('commit', '-qm', 'first');
 
@@ -91,7 +104,8 @@ async function launch(...extra) {
     args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), `--user-data-dir=${userData}`, root, ...extra],
     cwd: root,
   });
-  const page = await app.firstWindow();
+  page = await app.firstWindow();
+  page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.evaluate(() => {
     localStorage.setItem('agent-canvas:tutorial-seen:v1', '1');
   });
@@ -111,7 +125,7 @@ try {
     await page.getByRole('button', { name: 'Commencer' }).click();
   }
   await page.getByText('Un dossier par IA').waitFor();
-  await page.getByRole('button', { name: /^Start claude$/ }).click();
+  await page.getByTitle('Démarrer claude', { exact: true }).click();
 
   const state = () => page.evaluate(() => window.agentCanvasAPI.getPtyState('console-1'));
   const list = () => page.evaluate((p) => window.agentCanvasAPI.listAgentFolders(p), project);
@@ -133,6 +147,46 @@ try {
   await until('the work reached the project', async () => fs.existsSync(path.join(project, 'ai.txt')));
   assert.equal(git('status', '--porcelain').trim(), '');
   await page.evaluate(() => window.agentCanvasAPI.killPty('console-1'));
+  await app.close();
+
+  // Teams: a match (the best version is kept), then a review with one correction.
+  const member = (id, x) =>
+    node(id, 'consoleNode', x, { parentId: 'team-1', teamId: 'team-1', width: 490, height: 344, position: { x, y: 64 }, label: id, commandType: 'claude', customCommand: `node fake-team.cjs ${id}` });
+  const teamState = (collabMode) => ({
+    version: 3,
+    updatedAt: new Date().toISOString(),
+    nodes: [
+      node('workspace-1', 'workspaceNode', 0, { width: 440, height: 600, projectPath: project, separateFolders: false }),
+      node('team-1', 'teamNode', 900, { width: 1060, height: 432, label: 'Équipe', teamNumber: 1 }),
+      node('orch-1', 'orchestratorNode', 500, { teamId: 'team-1', teamLabel: 'Équipe', collabMode }),
+      member('Alpha', 24),
+      member('Beta', 536),
+    ],
+    edges: [],
+  });
+  const play = async (mode, mission) => {
+    fs.writeFileSync(path.join(userData, 'canvas-state.json'), JSON.stringify(teamState(mode)));
+    ({ app, page } = await launch());
+    await page.getByRole('button', { name: mode === 'match' ? 'Match' : 'Relecture', exact: true, pressed: true }).waitFor();
+    await page.getByLabel("Mission de l'équipe").fill(mission);
+    await page.getByLabel("Mission de l'équipe").press('Enter');
+  };
+
+  await play('match', 'Écris result.txt');
+  await until('the comparison opens by itself', () => page.getByText('Quelle version gardes-tu ?').isVisible(), 120_000);
+  await until('both versions are shown', async () => (await page.getByText(/^\+version of (Alpha|Beta)$/).count()) === 2);
+  await page.screenshot({ path: path.join(shots, '6-match.png') });
+  assert.equal(fs.existsSync(path.join(project, 'result.txt')), false);
+  await page.locator('section', { hasText: 'version of Beta' }).getByRole('button', { name: 'Garder' }).click();
+  await until('the chosen version is in the project', async () => fs.readFileSync(path.join(project, 'result.txt'), 'utf8').includes('Beta'));
+  await until('both match folders are gone', async () => (await list()).items.every((f) => !['Alpha', 'Beta'].includes(f.label)));
+  await app.close();
+
+  await play('review', 'Écris result.txt');
+  await until('the reviewer approved after one correction', () => page.getByText('Validé par Beta').isVisible(), 180_000);
+  await page.screenshot({ path: path.join(shots, '7-review.png') });
+  assert.equal(fs.readFileSync(path.join(project, 'fix.txt'), 'utf8'), 'corrected');
+  await page.evaluate(() => Promise.all(['Alpha', 'Beta'].map((id) => window.agentCanvasAPI.killPty(id))));
   await app.close();
 
   // See-through window: opens, shows the page, survives maximise and restore.
@@ -163,6 +217,7 @@ try {
 } catch (err) {
   console.error(err);
   await page?.screenshot({ path: path.join(shots, 'failure.png') }).catch(() => {});
+  console.error(await page?.evaluate(() => [...document.querySelectorAll('.xterm-rows')].map((t) => t.innerText).join('\n=====\n')).catch(() => ''));
   process.exitCode = 1;
   await app?.close().catch(() => {});
 } finally {

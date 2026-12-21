@@ -9,8 +9,6 @@ import {
   TextCursorInput,
   BrainCircuit,
   Send,
-  Mic,
-  MicOff,
   AtSign,
   Sparkles,
   Check,
@@ -22,17 +20,12 @@ import {
   FolderGit2,
   Clock,
 } from 'lucide-react';
+import { MoreMenu } from './MoreMenu';
 import {
   AgentStatus,
   CanvasPreset,
   CommandTargetOption,
 } from '../types';
-import {
-  startVoiceDictation,
-  VoiceDictationController,
-  playCanvasSound,
-} from '../services/teamCollabBus';
-
 interface FloatingDockProps {
   targets: CommandTargetOption[];
   selectedConsolesCount: number;
@@ -41,8 +34,7 @@ interface FloatingDockProps {
   memoryNotes: string;
   onChangeMemoryNotes: (notes: string) => void;
   onNewConsole: () => void;
-  onSpawnFour: () => void;
-  onSpawnFreeSquad: () => void;
+  onAddFour: (free: boolean) => void;
   onGroup: () => void;
   onTogglePauseAll: () => void;
   onRenameAll: (prefix: string) => void;
@@ -62,6 +54,11 @@ const STATUS_DOT: Record<AgentStatus, string> = {
   error: 'bg-[#ef4444] shadow-[0_0_6px_#ef4444]',
 };
 
+const dockButton = (active: boolean) =>
+  `flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+    active ? 'bg-[#ff6a3d]/20 border-[#ff6a3d] text-white' : 'bg-[#24212c] hover:bg-[#2d2a37] border-[#2d2a37] text-zinc-100'
+  }`;
+
 export const FloatingDock: React.FC<FloatingDockProps> = ({
   targets,
   selectedConsolesCount,
@@ -70,8 +67,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   memoryNotes,
   onChangeMemoryNotes,
   onNewConsole,
-  onSpawnFour,
-  onSpawnFreeSquad,
+  onAddFour,
   onGroup,
   onTogglePauseAll,
   onRenameAll,
@@ -83,8 +79,8 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   onSpawnWorkspace,
   onSpawnTrigger,
 }) => {
-  // Active popover panel: 'presets' | 'rename' | 'memory' | null
-  const [activePopover, setActivePopover] = useState<'presets' | 'rename' | 'memory' | null>(null);
+  // Active popover panel: 'presets' | 'rename' | 'memory' | 'add' | null
+  const [activePopover, setActivePopover] = useState<'presets' | 'rename' | 'memory' | 'add' | null>(null);
 
   // Command bar states
   const [commandInput, setCommandInput] = useState('');
@@ -94,7 +90,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
       kind: 'all',
       handle: '@all',
       label: 'Tous les agents',
-      subtitle: 'Broadcast global',
+      subtitle: 'Toutes les consoles',
     }
   );
   const [showMentionMenu, setShowMentionMenu] = useState(false);
@@ -112,18 +108,6 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   // Shared memory copy feedback
   const [copiedMemory, setCopiedMemory] = useState(false);
 
-  // Speech recognition (Click button or hold Space) - Universal support with browser Speech API + MediaRecorder AI fallback
-  const [speechSupported] = useState(() => {
-    return Boolean(
-      typeof window !== 'undefined' &&
-        ((window as any).SpeechRecognition ||
-          (window as any).webkitSpeechRecognition ||
-          window.navigator?.mediaDevices?.getUserMedia)
-    );
-  });
-  const [isListening, setIsListening] = useState(false);
-  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-  const voiceCtrlRef = useRef<VoiceDictationController | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   // Keep selectedTarget valid when targets list updates
@@ -136,109 +120,6 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
       setSelectedTarget(targets[0]);
     }
   }, [targets]);
-
-  const [audioLevel, setAudioLevel] = useState(0);
-  const baseInputRef = useRef('');
-
-  const toggleVoice = () => {
-    if (isListening) {
-      voiceCtrlRef.current?.stop();
-      voiceCtrlRef.current = null;
-      setIsListening(false);
-      setVoiceNotice(null);
-      setAudioLevel(0);
-    } else {
-      setIsListening(true);
-      setVoiceNotice('Microphone actif...');
-      setAudioLevel(0);
-      baseInputRef.current = commandInput.trim();
-
-      const ctrl = startVoiceDictation({
-        onTranscript: (finalText, interimText) => {
-          const parts = [baseInputRef.current, finalText, interimText].filter(Boolean);
-          setCommandInput(parts.join(' '));
-          const preview = interimText || finalText;
-          if (preview) {
-            setVoiceNotice(`🎙️ "${preview.slice(0, 30)}"`);
-          }
-        },
-        onAudioLevel: (level) => {
-          setAudioLevel(level);
-        },
-        onEnd: () => {
-          setIsListening(false);
-          voiceCtrlRef.current = null;
-          setVoiceNotice(null);
-          setAudioLevel(0);
-        },
-        onError: (err) => {
-          setVoiceNotice(`⚠️ ${err}`);
-          setIsListening(false);
-          voiceCtrlRef.current = null;
-          setAudioLevel(0);
-          playCanvasSound('alert');
-          setTimeout(() => setVoiceNotice(null), 8000);
-        },
-        onStatusChange: (status) => {
-          if (status === 'requesting_permission') {
-            setVoiceNotice('Autorisation micro requise...');
-          } else if (status === 'listening') {
-            setVoiceNotice('Écoute active · Parlez en français');
-          } else if (status === 'recording_fallback') {
-            setVoiceNotice('🎙️ Dictée IA active (Brave/Adblock) · Parlez puis recliquez');
-          } else if (status === 'transcribing') {
-            setVoiceNotice('🧠 Transcription IA par Gemini / Whisper...');
-          } else if (status === 'idle') {
-            setVoiceNotice(null);
-          }
-        },
-      });
-
-      if (ctrl) {
-        voiceCtrlRef.current = ctrl;
-        playCanvasSound('relay');
-      } else {
-        setIsListening(false);
-      }
-    }
-  };
-
-  // Hold Spacebar when no input/textarea is focused to dictate
-  useEffect(() => {
-    if (!speechSupported) return;
-
-    const isTypingInElement = () => {
-      const el = document.activeElement;
-      if (!el) return false;
-      const tag = el.tagName.toLowerCase();
-      return (
-        tag === 'input' ||
-        tag === 'textarea' ||
-        (el as HTMLElement).isContentEditable ||
-        el.closest('.xterm') !== null
-      );
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !e.repeat && !isTypingInElement() && !isListening) {
-        e.preventDefault();
-        toggleVoice();
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && isListening && !isTypingInElement()) {
-        toggleVoice();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
-    };
-  }, [speechSupported, isListening]);
 
   // Filtered @ mention targets
   const filteredTargets = useMemo(() => {
@@ -315,7 +196,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
     setTimeout(() => setSentFeedback(null), 1800);
   };
 
-  const togglePopover = (panel: 'presets' | 'rename' | 'memory') => {
+  const togglePopover = (panel: 'presets' | 'rename' | 'memory' | 'add') => {
     setActivePopover((prev) => (prev === panel ? null : panel));
   };
 
@@ -328,7 +209,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
             <div className="flex items-center gap-2">
               <Bookmark className="w-4 h-4 text-[#ff6a3d]" />
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-100">
-                Presets de disposition Canvas
+                Modèles d'équipe
               </span>
             </div>
             <button
@@ -352,13 +233,13 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
                     </span>
                     {preset.builtIn ? (
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#1c1a22] text-[#ff6a3d] border border-[#2d2a37]">
-                        Built-in
+                        Fourni
                       </span>
                     ) : (
                       <button
                         onClick={() => onDeletePreset(preset.id)}
                         className="text-zinc-500 hover:text-red-400 p-0.5"
-                        title="Supprimer ce preset"
+                        title="Supprimer ce modèle"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -406,7 +287,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
               type="text"
               value={presetName}
               onChange={(e) => setPresetName(e.target.value)}
-              placeholder="Nom du nouveau preset..."
+              placeholder="Nom du modèle"
               className="flex-1 bg-[#14121a] border border-[#2d2a37] focus:border-[#ff6a3d] rounded-xl px-3 py-1.5 text-xs text-zinc-100 focus:outline-none"
             />
             <input
@@ -425,6 +306,27 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
               <span>Sauvegarder</span>
             </button>
           </form>
+        </div>
+      )}
+
+      {activePopover === 'add' && (
+        <div className="pointer-events-auto animate-node-appear flex flex-col sm:flex-row gap-2 rounded-2xl bg-[#1c1a22]/95 backdrop-blur-xl border border-[#2d2a37] shadow-card p-2">
+          {[
+            { free: false, title: 'Avec tes abonnements', detail: 'Claude Code, Codex, Antigravity et un terminal' },
+            { free: true, title: 'Gratuites ou locales', detail: 'Ollama, DeepSeek, OpenCode et un terminal' },
+          ].map(({ free, title, detail }) => (
+            <button
+              key={title}
+              onClick={() => {
+                onAddFour(free);
+                setActivePopover(null);
+              }}
+              className="px-4 py-3 rounded-xl text-left bg-[#24212c] hover:bg-[#2d2a37]"
+            >
+              <span className="block text-[13px] font-medium text-zinc-100">{title}</span>
+              <span className="block text-[12px] text-zinc-400">{detail}</span>
+            </button>
+          ))}
         </div>
       )}
 
@@ -478,7 +380,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
             <div className="flex items-center gap-2">
               <BrainCircuit className="w-4 h-4 text-[#ff6a3d]" />
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-100">
-                Memory · Notes & Contexte partagés
+                Notes partagées
               </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -493,7 +395,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
                 title="Copier dans la barre de commande pour l'envoyer à un agent ou une équipe"
               >
                 <Sparkles className="w-3 h-3" />
-                <span>Injecter dans le prompt</span>
+                <span>Mettre dans la barre</span>
               </button>
               <button
                 onClick={() => {
@@ -576,124 +478,56 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] text-white text-xs font-medium shadow-[0_0_16px_-3px_rgba(255,106,61,0.55)] transition-all cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>New console</span>
+          <span>Nouvelle console</span>
         </button>
 
         <button
-          onClick={onSpawnFour}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#24212c] hover:bg-[#2d2a37] text-zinc-100 border border-[#2d2a37] text-xs font-medium transition-all cursor-pointer"
+          onClick={() => togglePopover('add')}
+          className={dockButton(activePopover === 'add')}
         >
-          <LayoutGrid className="w-3.5 h-3.5 text-[#ff6a3d]" />
-          <span>Spawn 4</span>
-        </button>
-
-        <button
-          onClick={onSpawnFreeSquad}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-medium transition-all cursor-pointer"
-          title="Créer 4 agents IA 100% Gratuits en grille : Qwen Code, Ollama Local, Kimi K2 et DeepSeek R1"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Spawn 4 Free</span>
+          <LayoutGrid className="w-3.5 h-3.5" />
+          <span>Ajouter 4 IA</span>
         </button>
 
         <button
           onClick={onGroup}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#24212c] hover:bg-[#ff6a3d]/20 text-zinc-100 hover:text-[#ff6a3d] border border-[#2d2a37] hover:border-[#ff6a3d]/40 text-xs font-medium transition-all cursor-pointer"
-          title="Regrouper les consoles sélectionnées (ou libres) en équipe avec Orchestrateur"
+          className={dockButton(false)}
+          title="Réunir les consoles sélectionnées (ou libres) en équipe"
         >
-          <Users className="w-3.5 h-3.5 text-[#ff6a3d]" />
-          <span>
-            Group{selectedConsolesCount > 0 ? ` (${selectedConsolesCount})` : ''}
-          </span>
+          <Users className="w-3.5 h-3.5" />
+          <span>Grouper{selectedConsolesCount > 0 ? ` (${selectedConsolesCount})` : ''}</span>
         </button>
 
         <div className="h-4 w-[1px] bg-[#2d2a37] mx-0.5" />
 
-        <button
-          onClick={() => togglePopover('presets')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
-            activePopover === 'presets'
-              ? 'bg-[#ff6a3d]/20 border-[#ff6a3d] text-[#ff6a3d]'
-              : 'bg-[#24212c] hover:bg-[#2d2a37] border-[#2d2a37] text-zinc-200'
-          }`}
-        >
-          <Bookmark className="w-3.5 h-3.5 text-[#ff6a3d]" />
-          <span>Presets</span>
+        <button onClick={onSpawnWorkspace} className={dockButton(false)} title="Choisir le dossier du projet et voir ses modifications">
+          <FolderGit2 className="w-3.5 h-3.5" />
+          <span>Projet</span>
         </button>
-
-        <button
-          onClick={onTogglePauseAll}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
-            allPaused
-              ? 'bg-[#f97316]/20 border-[#f97316]/60 text-[#f97316]'
-              : 'bg-[#24212c] hover:bg-[#2d2a37] border-[#2d2a37] text-zinc-200'
-          }`}
-        >
-          {allPaused ? (
-            <>
-              <PlayCircle className="w-3.5 h-3.5" />
-              <span>Resume all</span>
-            </>
-          ) : (
-            <>
-              <PauseCircle className="w-3.5 h-3.5 text-zinc-400" />
-              <span>Pause all</span>
-            </>
-          )}
-        </button>
-
-        <button
-          onClick={() => togglePopover('rename')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
-            activePopover === 'rename'
-              ? 'bg-[#ff6a3d]/20 border-[#ff6a3d] text-[#ff6a3d]'
-              : 'bg-[#24212c] hover:bg-[#2d2a37] border-[#2d2a37] text-zinc-200'
-          }`}
-        >
-          <TextCursorInput className="w-3.5 h-3.5 text-zinc-400" />
-          <span>Rename all</span>
-        </button>
-
-        <button
-          onClick={() => togglePopover('memory')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
-            activePopover === 'memory'
-              ? 'bg-[#ff6a3d]/20 border-[#ff6a3d] text-[#ff6a3d]'
-              : 'bg-[#24212c] hover:bg-[#2d2a37] border-[#2d2a37] text-zinc-200'
-          }`}
-        >
-          <BrainCircuit className="w-3.5 h-3.5 text-[#ff6a3d]" />
-          <span>Memory</span>
-        </button>
-
-        <div className="h-4 w-[1px] bg-[#2d2a37] mx-0.5" />
-
-        <button
-          onClick={onOpenTemplates}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 text-xs font-medium transition-all cursor-pointer"
-          title="Ouvrir la bibliothèque de missions & prompts prédéfinis"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+        <button onClick={onOpenTemplates} className={dockButton(false)} title="Missions prêtes à envoyer">
+          <Sparkles className="w-3.5 h-3.5" />
           <span>Missions</span>
         </button>
-
-        <button
-          onClick={onSpawnWorkspace}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition-all cursor-pointer"
-          title="Ajouter un panneau Workspace & Git Status sur le canvas"
-        >
-          <FolderGit2 className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Workspace</span>
+        <button onClick={() => togglePopover('memory')} className={dockButton(activePopover === 'memory')}>
+          <BrainCircuit className="w-3.5 h-3.5" />
+          <span>Notes</span>
+        </button>
+        <button onClick={() => togglePopover('presets')} className={dockButton(activePopover === 'presets')}>
+          <Bookmark className="w-3.5 h-3.5" />
+          <span>Modèles</span>
         </button>
 
-        <button
-          onClick={onSpawnTrigger}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-medium transition-all cursor-pointer"
-          title="Ajouter un Trigger automatisé (Timer / Cron / Boost) sur le canvas"
-        >
-          <Clock className="w-3.5 h-3.5 text-amber-400" />
-          <span>Trigger</span>
-        </button>
+        <div className="h-4 w-[1px] bg-[#2d2a37] mx-0.5" />
+
+        <MoreMenu
+          up
+          title="Pause, noms et minuteur"
+          items={[
+            { label: allPaused ? 'Tout reprendre' : 'Tout mettre en pause', icon: allPaused ? PlayCircle : PauseCircle, onSelect: onTogglePauseAll },
+            { label: 'Tout renommer', icon: TextCursorInput, onSelect: () => togglePopover('rename') },
+            { label: 'Mission répétée', icon: Clock, onSelect: () => onSpawnTrigger?.() },
+          ]}
+        />
       </div>
 
       {/* 2. Command Bar Beneath Toolbar */}
@@ -719,7 +553,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
           value={commandInput}
           onChange={handleInputChange}
           onKeyDown={handleCommandKeyDown}
-          placeholder="Tape @ pour cibler un agent ou une équipe, puis écris ton prompt..."
+          placeholder="Écris à toutes les IA, ou tape @ pour en choisir une"
           className="flex-1 bg-transparent text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none font-sans"
         />
 
@@ -727,77 +561,6 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
           <span className="text-[11px] text-emerald-400 font-medium shrink-0 animate-pulse">
             {sentFeedback}
           </span>
-        )}
-
-        {voiceNotice && (
-          <div className="flex items-center gap-1 shrink-0 max-w-[280px] sm:max-w-[380px] text-[11px] text-amber-300 font-medium">
-            <span className="truncate" title={voiceNotice}>
-              {voiceNotice}
-            </span>
-            {voiceNotice.includes('Clés API') && (
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new CustomEvent('agent-canvas-open-api-keys'))}
-                className="px-1.5 py-0.5 rounded bg-[#ff6a3d] hover:bg-[#ff825c] text-white font-bold text-[9px] shrink-0 transition-colors shadow"
-                title="Ouvrir la configuration des clés API"
-              >
-                Clés API
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Voice Dictation Button (Click to toggle or hold Space) */}
-        {speechSupported ? (
-          <button
-            type="button"
-            onClick={toggleVoice}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium transition-all shrink-0 cursor-pointer ${
-              isListening
-                ? 'bg-red-500 text-white border-red-400 shadow-[0_0_16px_#ef4444] animate-pulse'
-                : 'bg-[#14121a] text-zinc-400 hover:text-zinc-200 border-[#2d2a37]'
-            }`}
-            title={
-              isListening
-                ? 'Microphone actif (cliquer pour arrêter)'
-                : 'Dicter vocalement (cliquer pour activer, ou maintenir Espace)'
-            }
-          >
-            {isListening ? (
-              <>
-                <div className="flex items-end gap-0.5 h-3 shrink-0" title={`Volume: ${audioLevel}%`}>
-                  <span
-                    className="w-0.5 bg-white rounded-full transition-all duration-75"
-                    style={{ height: `${Math.max(25, audioLevel)}%` }}
-                  />
-                  <span
-                    className="w-0.5 bg-amber-200 rounded-full transition-all duration-75"
-                    style={{ height: `${Math.max(15, audioLevel * 0.8)}%` }}
-                  />
-                  <span
-                    className="w-0.5 bg-white rounded-full transition-all duration-75"
-                    style={{ height: `${Math.max(30, audioLevel * 1.2)}%` }}
-                  />
-                </div>
-                <MicOff className="w-3.5 h-3.5" />
-              </>
-            ) : (
-              <Mic className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden sm:inline">
-              {isListening ? 'Écoute...' : 'Micro'}
-            </span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#14121a]/60 text-zinc-600 border border-[#2d2a37]/50 text-[11px] cursor-not-allowed shrink-0"
-            title="Reconnaissance vocale non supportée sur ce navigateur (utilisez Chrome/Edge)"
-          >
-            <MicOff className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Vocal off</span>
-          </button>
         )}
 
         {/* Send Prompt Button */}

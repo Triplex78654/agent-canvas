@@ -155,7 +155,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           </div>
           <div>
             <h4 className="font-bold text-xs text-zinc-100 flex items-center gap-1.5">
-              <span>Projet & Git Workspace</span>
+              <span>Projet</span>
             </h4>
           </div>
         </div>
@@ -224,7 +224,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               className="truncate max-w-[240px] text-zinc-300 cursor-pointer hover:text-zinc-100"
               title={projectPath ? `${projectPath} (double-clic pour taper un chemin)` : 'Aucun dossier choisi'}
             >
-              📁 {projectPath || 'Aucun dossier choisi'}
+              {projectPath || 'Aucun dossier choisi'}
             </span>
             <button
               onClick={handlePickFolder}
@@ -248,8 +248,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             <span>
               <strong>Un dossier par IA</strong>
               <span className="block text-zinc-400 leading-snug">
-                Pour Répartir et Parallèle : les IA ne s'écrasent plus. À éviter en Relais, où l'IA suivante doit voir les
-                fichiers. S'applique au prochain démarrage de chaque console.
+                Les IA n'écrasent plus le travail des autres. En Relais et en Relecture, elles partagent le dossier de la première.
               </span>
             </span>
           </label>
@@ -266,7 +265,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
 
         {projectPath && (
           <p className="text-[10px] text-zinc-500 font-sans leading-snug mb-1">
-            Les consoles se lancent dans ce dossier (redémarre une console déjà lancée pour l'appliquer).
+            Les consoles se lancent dans ce dossier (une console déjà ouverte change de dossier à sa prochaine mission).
           </p>
         )}
         {!projectPath && (
@@ -321,7 +320,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           ) : (
             <>
               <Send className="w-3.5 h-3.5" />
-              <span>Injecter Git Context dans l'Équipe</span>
+              <span>Envoyer ces modifications à l’équipe</span>
             </>
           )}
         </button>

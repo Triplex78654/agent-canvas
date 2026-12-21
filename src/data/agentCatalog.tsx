@@ -13,8 +13,8 @@ import {
 } from 'lucide-react';
 import type { AgentCommandType } from '../types';
 
-/** Every AI the canvas can launch: label, pricing tier, default token budget, icon. */
-export type PricingTier = 'sub' | 'local-free' | 'freemium' | 'byok' | 'system';
+/** Every AI the canvas can launch: label, pricing tier, icon. */
+export type PricingTier = 'sub' | 'local-free' | 'byok' | 'system';
 
 export interface AgentOptionSpec {
   id: AgentCommandType;
@@ -26,8 +26,6 @@ export interface AgentOptionSpec {
   costNotice: string;
   isFree?: boolean;
   isUnlimitedLocal?: boolean;
-  defaultTokenLimit: number;
-  quotaLabel: string;
   icon: React.ReactNode;
 }
 
@@ -51,8 +49,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
     costNotice:
       'Inclus dans ton abonnement Antigravity : consomme ton quota de session (aucune facturation hors-forfait).',
     isFree: false,
-    defaultTokenLimit: 200000,
-    quotaLabel: 'Abonnement Antigravity · Argon 4 (~200k tok)',
     icon: <Sparkles className="w-4 h-4 text-amber-400" />,
   },
   {
@@ -65,8 +61,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
     costNotice:
       'Payant : nécessite un abonnement Claude Pro/Max (quota 5h) ou des crédits API Anthropic.',
     isFree: false,
-    defaultTokenLimit: 45000,
-    quotaLabel: 'Quota fenêtre 5h (~45k tok)',
     icon: <Sparkles className="w-4 h-4 text-[#ff6a3d]" />,
   },
   {
@@ -79,8 +73,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
     costNotice:
       'Payant : nécessite un abonnement ChatGPT Plus/Pro ou une clé API OpenAI facturée à l’usage.',
     isFree: false,
-    defaultTokenLimit: 60000,
-    quotaLabel: 'Quota API / Plus (~60k tok)',
     icon: <Code2 className="w-4 h-4 text-teal-400" />,
   },
   {
@@ -94,8 +86,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
       '100 % Gratuit (0 €) : tourne localement sur ton PC hors-ligne. Ne consomme aucun abonnement ni quota.',
     isFree: true,
     isUnlimitedLocal: true,
-    defaultTokenLimit: 128000,
-    quotaLabel: 'Local Hors-ligne · Illimité (0€)',
     icon: <HardDrive className="w-4 h-4 text-emerald-400" />,
   },
   {
@@ -109,8 +99,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
       '100 % Gratuit (0 €) : tourne localement sur ton PC via Ollama. Aucun compte ni carte bancaire requis.',
     isFree: true,
     isUnlimitedLocal: true,
-    defaultTokenLimit: 128000,
-    quotaLabel: 'Local Hors-ligne · Illimité (0€)',
     icon: <Brain className="w-4 h-4 text-cyan-400" />,
   },
   {
@@ -122,8 +110,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
     tierLabel: 'CLÉ API',
     costNotice:
       'Depuis juin 2026, la connexion gratuite « Sign in with Google » de Gemini CLI est fermée : il faut une clé API (AI Studio ou Vertex, selon ton forfait). Pour utiliser Gemini avec ton compte Google, prends plutôt Antigravity (agy).',
-    defaultTokenLimit: 150000,
-    quotaLabel: 'Clé API Google · selon ton forfait',
     icon: <Cpu className="w-4 h-4 text-sky-400" />,
   },
   {
@@ -136,8 +122,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
     costNotice:
       'Attention : le tier gratuit "Qwen OAuth" a été arrêté en avril 2026. Nécessite une clé API (DashScope/OpenRouter) ou Ollama local.',
     isFree: false,
-    defaultTokenLimit: 100000,
-    quotaLabel: 'Quota Qwen Code (API ou Local)',
     icon: <Bot className="w-4 h-4 text-violet-400" />,
   },
   {
@@ -150,8 +134,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
     costNotice:
       'Attention : demande une clé API Moonshot AI (crédits d’essai à l’inscription, puis payant).',
     isFree: false,
-    defaultTokenLimit: 120000,
-    quotaLabel: 'Quota API Moonshot (~120k tok)',
     icon: <Flame className="w-4 h-4 text-amber-400" />,
   },
   {
@@ -164,8 +146,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
     costNotice:
       'L’outil est gratuit, mais le coût dépend du modèle : 0 € si branché sur Ollama, payant si branché sur une clé API.',
     isFree: false,
-    defaultTokenLimit: 80000,
-    quotaLabel: 'Fenêtre de contexte Aider (~80k tok)',
     icon: <Wrench className="w-4 h-4 text-lime-400" />,
   },
   {
@@ -178,8 +158,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
     costNotice:
       'L’outil est gratuit : 0 € avec les modèles gratuits/Ollama, payant si tu ajoutes une clé API payante.',
     isFree: false,
-    defaultTokenLimit: 100000,
-    quotaLabel: 'Quota OpenCode (~100k tok)',
     icon: <Globe className="w-4 h-4 text-pink-400" />,
   },
   {
@@ -192,8 +170,6 @@ export const COMMAND_OPTIONS: AgentOptionSpec[] = [
     costNotice: 'Terminal Windows PowerShell classique de ton PC (0 €).',
     isFree: true,
     isUnlimitedLocal: true,
-    defaultTokenLimit: 100000,
-    quotaLabel: 'Shell Système · Sans limite',
     icon: <TerminalIcon className="w-4 h-4 text-zinc-300" />,
   },
 ];

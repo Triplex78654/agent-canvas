@@ -9,7 +9,12 @@ export interface MoreMenuItem {
 }
 
 /** Top-bar menu for what is not needed all the time (help, sounds, keys…). */
-export const MoreMenu: React.FC<{ items: MoreMenuItem[] }> = ({ items }) => {
+export const MoreMenu: React.FC<{ items: MoreMenuItem[]; title?: string; up?: boolean; compact?: boolean }> = ({
+  items,
+  title = 'Aide, sons et support',
+  up = false,
+  compact = false,
+}) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -31,14 +36,14 @@ export const MoreMenu: React.FC<{ items: MoreMenuItem[] }> = ({ items }) => {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        title="Aide, sons, clés et support"
+        title={title}
         className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border border-[#2d2a37] shadow-card text-xs text-zinc-200 cursor-pointer"
       >
         <MoreHorizontal className="w-3.5 h-3.5" />
-        <span className="font-medium">Plus</span>
+        {!compact && <span className="font-medium">Plus</span>}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full mt-2 w-56 p-1.5 rounded-2xl bg-[#1c1a22] border border-[#2d2a37] shadow-card">
+        <div role="menu" className={`absolute right-0 ${up ? 'bottom-full mb-3' : 'top-full mt-2'} w-56 p-1.5 rounded-2xl bg-[#1c1a22] border border-[#2d2a37] shadow-card`}>
           {items.map(({ label, icon: Icon, onSelect, detail }) => (
             <button
               key={label}

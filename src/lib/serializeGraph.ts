@@ -104,9 +104,9 @@ export function serializeGraph(
       label: cd.label || 'Console',
       commandType: cd.commandType || 'claude',
       customCommand: cd.customCommand,
-      promptsSent: cd.promptsSent || 0,
-      estimatedTokens: cd.estimatedTokens || 0,
-      tokenLimit: cd.tokenLimit,
+      hasConversation: cd.hasConversation || undefined,
+      sessionId: cd.sessionId,
+      sessionKey: cd.sessionKey,
     };
   });
 

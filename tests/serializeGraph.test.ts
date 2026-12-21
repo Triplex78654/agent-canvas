@@ -3,7 +3,7 @@ import type { Edge, Node } from '@xyflow/react';
 import { serializeGraph } from '../src/lib/serializeGraph';
 
 describe('serializeGraph', () => {
-  it('saves consoles with their team, agent and counters (rounded positions)', () => {
+  it('saves consoles with their team, agent and conversation (rounded positions)', () => {
     const nodes = [
       { id: 'team-1', type: 'teamNode', position: { x: 10.4, y: 20.6 }, width: 1048, height: 432, data: { label: 'TEAM 1', teamNumber: 1 } },
       {
@@ -11,7 +11,7 @@ describe('serializeGraph', () => {
         type: 'consoleNode',
         parentId: 'team-1',
         position: { x: 24, y: 64 },
-        data: { label: 'Claude', commandType: 'claude', promptsSent: 3, estimatedTokens: 1200, status: 'running' },
+        data: { label: 'Claude', commandType: 'claude', hasConversation: true, sessionId: 'abc', sessionKey: 'k', status: 'running' },
       },
     ] as unknown as Node[];
     const edges = [{ id: 'e1', source: 'team-1', target: 'c1', type: 'cable', animated: true }] as Edge[];
@@ -24,8 +24,9 @@ describe('serializeGraph', () => {
       type: 'consoleNode',
       parentId: 'team-1',
       commandType: 'claude',
-      promptsSent: 3,
-      estimatedTokens: 1200,
+      hasConversation: true,
+      sessionId: 'abc',
+      sessionKey: 'k',
       width: 490,
       height: 344,
     });

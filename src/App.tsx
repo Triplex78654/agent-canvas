@@ -22,25 +22,17 @@ import {
   CheckCircle2,
   Play,
   Trash2,
-  Key,
   GraduationCap,
   HelpCircle,
   LifeBuoy,
   Download,
-  RefreshCw,
-  Sparkles,
   Search,
   Volume2,
   VolumeX,
   Cpu,
   Maximize2,
+  Bell,
 } from 'lucide-react';
-import {
-  AppVersionInfo,
-  checkForAppUpdate,
-  forceAppUpdateAndRestart,
-  initializeVersionTracker,
-} from './services/updateManager';
 import { ConsoleNode, COMMAND_OPTIONS } from './components/ConsoleNode';
 import { TeamNode } from './components/TeamNode';
 import { OrchestratorNode } from './components/OrchestratorNode';
@@ -68,8 +60,6 @@ import {
 import { LOCAL_STORAGE_FALLBACK_KEY, serializeGraph } from './lib/serializeGraph';
 import { useThrottledAutosave } from './hooks/useThrottledAutosave';
 import { useTeamActions } from './hooks/useTeamActions';
-import { computeQuotaSummary } from './lib/quota';
-import { QuotaWidget } from './components/QuotaWidget';
 import { AppUpdateButton } from './components/AppUpdateButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { AgentSidebar } from './components/AgentSidebar';
@@ -78,20 +68,15 @@ import { listAgents } from './lib/agentList';
 import { BUILTIN_PRESETS, DEFAULT_MEMORY_NOTES } from './data/builtinPresets';
 import { STARTER_MISSION, pickStarterAgents } from './lib/starterTeam';
 import type { DetectedCli } from './types';
-import { ApiKeysModal } from './components/ApiKeysModal';
 import { AiHelpModal } from './components/AiHelpModal';
 import { SupportModal } from './components/SupportModal';
-import { InstallAppModal } from './components/InstallAppModal';
+import { MatchModal } from './components/MatchModal';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { PromptTemplatesModal } from './components/PromptTemplatesModal';
 import {
   InteractiveTutorialModal,
   TUTORIAL_SEEN_KEY,
 } from './components/InteractiveTutorialModal';
-import {
-  countConfiguredKeys,
-  loadUserWebApiKeys,
-} from './services/webAiClient';
 import {
   acceptsAutomaticPrompts,
   getLatestAgentReply,
@@ -101,7 +86,9 @@ import {
   isAudioEnabled,
   setAudioEnabled,
 } from './services/teamCollabBus';
+import { REPO_URL } from './config';
 import {
+  readCollabMode,
   AgentCommandType,
   AnimatedCableEdgeData,
   CanvasPreset,
@@ -115,7 +102,11 @@ import {
   TeamNodeData,
 } from './types';
 
+/** Framing that keeps the cards clear of the top bar and of the command bar. */
+const FIT_PADDING = { top: '80px', bottom: '150px', left: '24px', right: '24px' } as const;
+
 export default function App() {
+  const [matchTeamId, setMatchTeamId] = useState<string | null>(null);
   const [nodes, setNodes] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   // Latest cables, read by callbacks (e.g. scheduled pipelines) without re-rendering every node.
@@ -495,16 +486,14 @@ export default function App() {
       height?: number;
       parentId?: string;
       restoredFromDisk?: boolean;
-      promptsSent?: number;
-      estimatedTokens?: number;
-      tokenLimit?: number;
+      hasConversation?: boolean;
+      sessionId?: string;
+      sessionKey?: string;
     }): Node => {
       const id =
         params.id ||
         `console-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const cmd = params.commandType || 'claude';
-      const defaultLimit =
-        COMMAND_OPTIONS.find((o) => o.id === cmd)?.defaultTokenLimit || 50000;
       const keepActiveFromSession = wasConsoleStartedInSession(id);
       const cWidth = params.width || DEFAULT_WIDTH;
       const cHeight = params.height || DEFAULT_HEIGHT;
@@ -531,9 +520,9 @@ export default function App() {
           restoredFromDisk: keepActiveFromSession
             ? false
             : Boolean(params.restoredFromDisk),
-          promptsSent: params.promptsSent || 0,
-          estimatedTokens: params.estimatedTokens || 0,
-          tokenLimit: params.tokenLimit || defaultLimit,
+          hasConversation: params.hasConversation,
+          sessionId: params.sessionId,
+          sessionKey: params.sessionKey,
           onUpdateNode: handleUpdateNode,
           onResizeNode: handleResizeNode,
           onCloseNode: handleCloseNode,
@@ -599,7 +588,7 @@ export default function App() {
               teamId: item.teamId,
               teamLabel: 'TEAM',
               members: [],
-              collabMode: item.collabMode || 'split',
+              collabMode: readCollabMode(item.collabMode),
               onChangeCollabMode: handleChangeCollabMode,
               onTriggerTeamRelay: handleTriggerTeamRelay,
               onSynthesizeTeamWork: handleSynthesizeTeamWork,
@@ -629,9 +618,9 @@ export default function App() {
               height: cH,
               parentId: item.parentId,
               restoredFromDisk: markRestored,
-              promptsSent: item.promptsSent,
-              estimatedTokens: item.estimatedTokens,
-              tokenLimit: item.tokenLimit,
+              hasConversation: item.hasConversation,
+              sessionId: item.sessionId,
+              sessionKey: item.sessionKey,
             })
           );
         } else if (item.type === 'summaryNoteNode') {
@@ -963,6 +952,8 @@ export default function App() {
         applySerializedRecords(starter.nodes, starter.edges, false);
       }
 
+      // No saved view (first launch, reset): frame the cards once they are measured.
+      if (!loadedState?.viewport) setTimeout(() => rfInstanceRef.current?.fitView({ padding: FIT_PADDING, maxZoom: 1 }), 300);
       setIsLoaded(true);
     }
 
@@ -990,7 +981,7 @@ export default function App() {
           ? reply.text.slice(0, 320)
           : 'Console initialisée et prête.';
         memberSummaries.push(
-          `### 🤖 ${cd.label || 'Agent'} (${cd.commandType || 'claude'})\n${replySnippet}`
+          `### ${cd.label || 'Agent'} (${cd.commandType || 'claude'})\n${replySnippet}`
         );
       }
 
@@ -1057,11 +1048,10 @@ export default function App() {
       const consoles = nodes.filter((n) => n.type === 'consoleNode');
       const used = consoles.some((n) => {
         const d = n.data as unknown as ConsoleNodeData;
-        return d.started || (d.promptsSent || 0) > 0;
+        return d.started || Boolean(d.hasConversation);
       });
       if (used) return;
       const labelOf = (cmd: AgentCommandType) => COMMAND_OPTIONS.find((o) => o.id === cmd)?.label || cmd;
-      const limitOf = (cmd: AgentCommandType) => COMMAND_OPTIONS.find((o) => o.id === cmd)?.defaultTokenLimit || 50000;
       const markOrchestrator = (teamId: string | undefined) =>
         setNodes((nds) =>
           nds.map((n) =>
@@ -1083,7 +1073,7 @@ export default function App() {
               if (index < 0 || !cmds[index]) return n;
               return {
                 ...n,
-                data: { ...n.data, commandType: cmds[index], label: labelOf(cmds[index]), tokenLimit: limitOf(cmds[index]) },
+                data: { ...n.data, commandType: cmds[index], label: labelOf(cmds[index]) },
               };
             })
         );
@@ -1099,7 +1089,6 @@ export default function App() {
           label: labelOf(cmd),
           commandType: cmd,
           position: { x: origin.x + i * (DEFAULT_WIDTH + 40), y: origin.y },
-          tokenLimit: limitOf(cmd),
         })
       );
       setNodes((nds) => [...nds, ...newNodes]);
@@ -1112,7 +1101,7 @@ export default function App() {
             : n
         );
       });
-      setTimeout(() => rfInstanceRef.current?.fitView({ padding: 0.12, duration: 300 }), 150);
+      setTimeout(() => rfInstanceRef.current?.fitView({ padding: FIT_PADDING, duration: 300 }), 150);
     },
     [nodes, setNodes, buildConsoleNode, createTeamFromConsoleIds]
   );
@@ -1220,7 +1209,7 @@ export default function App() {
     return nodes.map((n) => {
       if (n.type === 'teamNode') {
         const members = membersByTeam.get(n.id) || [];
-        const runningCount = members.filter((m) => m.status === 'running').length;
+        const runningCount = members.filter((m) => m.started).length;
         return {
           ...n,
           data: {
@@ -1248,7 +1237,7 @@ export default function App() {
             ...n.data,
             teamLabel,
             members,
-            collabMode: od.collabMode || 'split',
+            collabMode: readCollabMode(od.collabMode),
             onChangeCollabMode: handleChangeCollabMode,
             onTriggerTeamRelay: handleTriggerTeamRelay,
             onSynthesizeTeamWork: handleSynthesizeTeamWork,
@@ -1257,6 +1246,7 @@ export default function App() {
             onStopTeam: handleStopTeam,
             onCloseTeam: handleCloseTeam,
             onGenerateSummaryNote: handleGenerateSummaryNote,
+            onCompareMatch: setMatchTeamId,
           },
         };
       }
@@ -1506,60 +1496,10 @@ export default function App() {
     });
   }, [buildConsoleNode, setNodes]);
 
-  // Toolbar action: Spawn 4 in a 2x2 grid placed cleanly below existing teams/nodes
-  const handleSpawnFour = useCallback(() => {
-    const commands: AgentCommandType[] = ['claude', 'codex', 'gemini', 'shell'];
-    const labels = [
-      'Claude Lead',
-      'Codex Builder',
-      'Gemini Researcher',
-      'System Shell',
-    ];
-    const gapX = DEFAULT_WIDTH + 32;
-    const gapY = DEFAULT_HEIGHT + 32;
-
-    setNodes((nds) => {
-      const topLevel = nds.filter((n) => !n.parentId);
-      let maxBottom = 50;
-      for (const n of topLevel) {
-        const h =
-          typeof n.style?.height === 'number'
-            ? n.style.height
-            : n.type === 'teamNode'
-            ? 430
-            : DEFAULT_HEIGHT;
-        maxBottom = Math.max(maxBottom, n.position.y + h);
-      }
-      const baseX = 420;
-      const baseY = topLevel.length === 0 ? 80 : maxBottom + 48;
-
-      const created = commands.map((cmd, i) => {
-        const col = i % 2;
-        const row = Math.floor(i / 2);
-        const idx = consoleCounterRef.current++;
-        return buildConsoleNode({
-          label: `${labels[i]} #${idx}`,
-          commandType: cmd,
-          position: {
-            x: baseX + col * gapX,
-            y: baseY + row * gapY,
-          },
-        });
-      });
-
-      return [...nds, ...created];
-    });
-  }, [buildConsoleNode, setNodes]);
-
-  // Toolbar action: Spawn 4 Free AI agents (Qwen, Ollama, Kimi, DeepSeek) in a 2x2 grid
-  const handleSpawnFreeSquad = useCallback(() => {
-    const commands: AgentCommandType[] = ['qwen', 'ollama', 'kimi', 'deepseek'];
-    const labels = [
-      'Qwen3 Coder',
-      'Ollama Local',
-      'Kimi K2 CLI',
-      'DeepSeek R1',
-    ];
+  // Toolbar action: four AIs in a 2x2 grid placed below what is already there
+  const handleAddFour = useCallback((free: boolean) => {
+    const commands: AgentCommandType[] = free ? ['ollama', 'deepseek', 'opencode', 'shell'] : ['claude', 'codex', 'agy', 'shell'];
+    const labels = free ? ['Ollama', 'DeepSeek', 'OpenCode', 'Terminal'] : ['Claude', 'Codex', 'Antigravity', 'Terminal'];
     const gapX = DEFAULT_WIDTH + 32;
     const gapY = DEFAULT_HEIGHT + 32;
 
@@ -1896,9 +1836,6 @@ export default function App() {
     return { consoles, teams, running, waiting, idle, selectedConsoles };
   }, [nodes]);
 
-  const quotaSummary = useMemo(() => computeQuotaSummary(nodes), [nodes]);
-
-  const [showApiKeysModal, setShowApiKeysModal] = useState(false);
   // Desktop first launch: the onboarding (installed AIs, costs, safety) comes before the tutorial.
   const [showOnboarding, setShowOnboarding] = useState(
     () => Boolean(window.agentCanvasAPI) && !isOnboardingDone()
@@ -1935,12 +1872,11 @@ export default function App() {
     agent: AgentCommandType;
     consoleId?: string;
     consoleLabel?: string;
-  }>({ agent: 'gemini' });
+  }>({ agent: 'claude' });
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [supportPrefillSubject, setSupportPrefillSubject] = useState<string | undefined>(
     undefined
   );
-  const [showInstallModal, setShowInstallModal] = useState(false);
   const [showGlobalSearchModal, setShowGlobalSearchModal] = useState(false);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
   const [audioMuted, setAudioMuted] = useState(!isAudioEnabled());
@@ -1993,121 +1929,11 @@ export default function App() {
     [nodes, handleBroadcastToTeam, handleSendCommandFromBar]
   );
 
-  const [configuredKeysCount, setConfiguredKeysCount] = useState(() =>
-    countConfiguredKeys(loadUserWebApiKeys())
-  );
   const [autoScaleWindow, setAutoScaleWindow] = useState(true);
 
-  // Automatic app update tracker
-  const [hasUpdate, setHasUpdate] = useState(false);
-  const [remoteUpdateInfo, setRemoteUpdateInfo] = useState<AppVersionInfo | null>(null);
-  const [dismissUpdateBanner, setDismissUpdateBanner] = useState(false);
-  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
-  const [updateNotice, setUpdateNotice] = useState<string | null>(null);
+  const [notificationsOn, setNotificationsOn] = useState(() => localStorage.getItem('agent-canvas:notifications') !== 'off');
 
   useEffect(() => {
-    let isCancelled = false;
-    initializeVersionTracker();
-
-    const check = async () => {
-      const res = await checkForAppUpdate();
-      if (!isCancelled && res.hasUpdate && res.remoteInfo) {
-        setHasUpdate(true);
-        setRemoteUpdateInfo(res.remoteInfo);
-      }
-    };
-
-    const initialTimeout = setTimeout(check, 3500);
-    const interval = setInterval(check, 25000);
-    const onFocus = () => {
-      check();
-    };
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onFocus);
-
-    return () => {
-      isCancelled = true;
-      clearTimeout(initialTimeout);
-      clearInterval(interval);
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
-    };
-  }, []);
-
-  const handleRestartAndUpdate = useCallback(async () => {
-    setUpdateNotice('Mise à jour...');
-    await forceAppUpdateAndRestart();
-  }, []);
-
-  const handleManualCheckAndUpdate = useCallback(async () => {
-    setIsCheckingUpdate(true);
-    setUpdateNotice('Vérification...');
-    const res = await checkForAppUpdate();
-    setIsCheckingUpdate(false);
-    if (res.hasUpdate) {
-      setHasUpdate(true);
-      setRemoteUpdateInfo(res.remoteInfo || null);
-      setUpdateNotice('MàJ trouvée !');
-      setTimeout(async () => {
-        await forceAppUpdateAndRestart();
-      }, 500);
-    } else {
-      setUpdateNotice('Redémarrage...');
-      setTimeout(async () => {
-        await forceAppUpdateAndRestart();
-      }, 600);
-    }
-  }, []);
-
-  const checkIsDesktopAppInstalled = useCallback(() => {
-    if (typeof window === 'undefined') return false;
-    return (
-      Boolean(window.agentCanvasAPI) ||
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.matchMedia('(display-mode: window-controls-overlay)').matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true ||
-      localStorage.getItem('agent-canvas-app-installed') === 'true'
-    );
-  }, []);
-
-  const [isDesktopAppInstalled, setIsDesktopAppInstalled] = useState(
-    checkIsDesktopAppInstalled
-  );
-
-  useEffect(() => {
-    const updateInstallStatus = () => {
-      setIsDesktopAppInstalled(checkIsDesktopAppInstalled());
-    };
-
-    window.addEventListener('appinstalled', () => {
-      localStorage.setItem('agent-canvas-app-installed', 'true');
-      setIsDesktopAppInstalled(true);
-    });
-    window.addEventListener(
-      'agent-canvas-app-installed-changed',
-      updateInstallStatus
-    );
-
-    const mql = window.matchMedia('(display-mode: standalone)');
-    if (mql?.addEventListener) {
-      mql.addEventListener('change', updateInstallStatus);
-    }
-
-    return () => {
-      window.removeEventListener(
-        'agent-canvas-app-installed-changed',
-        updateInstallStatus
-      );
-      if (mql?.removeEventListener) {
-        mql.removeEventListener('change', updateInstallStatus);
-      }
-    };
-  }, [checkIsDesktopAppInstalled]);
-
-  useEffect(() => {
-    const handleOpenModal = () => setShowApiKeysModal(true);
-    const handleKeysUpdated = () =>
-      setConfiguredKeysCount(countConfiguredKeys(loadUserWebApiKeys()));
     const handleOpenAiHelp = (e: Event) => {
       const custom = e as CustomEvent<{
         agent?: AgentCommandType;
@@ -2115,7 +1941,7 @@ export default function App() {
         consoleLabel?: string;
       }>;
       setAiHelpTarget({
-        agent: custom.detail?.agent || 'gemini',
+        agent: custom.detail?.agent || 'claude',
         consoleId: custom.detail?.consoleId,
         consoleLabel: custom.detail?.consoleLabel,
       });
@@ -2128,16 +1954,10 @@ export default function App() {
       setShowSupportModal(true);
     };
 
-    window.addEventListener('agent-canvas-open-keys-modal', handleOpenModal);
-    window.addEventListener('agent-canvas-open-api-keys', handleOpenModal);
-    window.addEventListener('agent-canvas-keys-updated', handleKeysUpdated);
     window.addEventListener('agent-canvas-open-ai-help', handleOpenAiHelp);
     window.addEventListener('agent-canvas-open-tutorial', handleOpenTutorial);
     window.addEventListener('agent-canvas-open-support', handleOpenSupport);
     return () => {
-      window.removeEventListener('agent-canvas-open-keys-modal', handleOpenModal);
-      window.removeEventListener('agent-canvas-open-api-keys', handleOpenModal);
-      window.removeEventListener('agent-canvas-keys-updated', handleKeysUpdated);
       window.removeEventListener('agent-canvas-open-ai-help', handleOpenAiHelp);
       window.removeEventListener('agent-canvas-open-tutorial', handleOpenTutorial);
       window.removeEventListener('agent-canvas-open-support', handleOpenSupport);
@@ -2187,7 +2007,7 @@ export default function App() {
 
       // Debounce fitView while dragging window corners so it never oscillates or fights the user
       settleTimer = window.setTimeout(() => {
-        rfInstanceRef.current?.fitView({ padding: 0.1, duration: 250 });
+        rfInstanceRef.current?.fitView({ padding: FIT_PADDING, duration: 250 });
       }, 120);
     };
 
@@ -2197,24 +2017,6 @@ export default function App() {
       if (settleTimer !== null) clearTimeout(settleTimer);
     };
   }, [autoScaleWindow]);
-
-  const handleResetAllQuotas = useCallback(() => {
-    setNodes((nds) =>
-      nds.map((n) =>
-        n.type === 'consoleNode'
-          ? {
-              ...n,
-              data: {
-                ...n.data,
-                estimatedTokens: 0,
-                promptsSent: 0,
-                rateLimitWarning: undefined,
-              },
-            }
-          : n
-      )
-    );
-  }, [setNodes]);
 
   const allPresets = useMemo(
     () => [...BUILTIN_PRESETS, ...customPresets],
@@ -2230,6 +2032,64 @@ export default function App() {
     });
   }, []);
   const agentList = useMemo(() => listAgents(nodes), [nodes]);
+
+  // Notifications: only while the user is looking at something else.
+  const notifyRef = useRef<(title: string, body: string) => void>(() => {});
+  notifyRef.current = (title, body) => {
+    if (notificationsOn && !document.hasFocus()) void window.agentCanvasAPI?.notify?.(title, body);
+  };
+  useEffect(() => {
+    const onTeam = (e: Event) => {
+      const { teamId, mode, result } = (e as CustomEvent<{ teamId: string; mode: string; result: string }>).detail;
+      notifyRef.current('Mission terminée', result);
+      if (mode === 'match') setMatchTeamId(teamId);
+    };
+    const onReply = (e: Event) => {
+      const { label, teamId, text } = (e as CustomEvent<{ label: string; teamId?: string; text: string }>).detail;
+      // In a team, only the end of the mission is worth an interruption.
+      if (!teamId || !activeWorkflowsRef.current[teamId]) notifyRef.current(`${label} a fini`, text.slice(0, 200));
+    };
+    const onTurn = (e: Event) => notifyRef.current(`${(e as CustomEvent<{ label: string }>).detail.label} a fini`, 'Sa réponse est dans la console.');
+    window.addEventListener('agent-canvas-turn-finished', onTurn);
+    window.addEventListener('agent-canvas-team-finished', onTeam);
+    window.addEventListener('agent-canvas-agent-reply-recorded', onReply);
+    return () => {
+      window.removeEventListener('agent-canvas-turn-finished', onTurn);
+      window.removeEventListener('agent-canvas-team-finished', onTeam);
+      window.removeEventListener('agent-canvas-agent-reply-recorded', onReply);
+    };
+  }, [activeWorkflowsRef]);
+  const waitingBeforeRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const waiting = agentList.filter((a) => a.state === 'attention');
+    for (const a of waiting) if (!waitingBeforeRef.current.has(a.id)) notifyRef.current(`${a.label} t'attend`, a.hint);
+    waitingBeforeRef.current = new Set(waiting.map((a) => a.id));
+  }, [agentList]);
+
+  const stopConsoles = useCallback(
+    async (ids: string[]) => {
+      await Promise.all(ids.map((id) => window.agentCanvasAPI?.killPty(id)));
+      ids.forEach((id) => markConsoleStarted(id, false));
+      setNodes((nds) =>
+        nds.map((n) =>
+          ids.includes(n.id)
+            ? { ...n, data: { ...n.data, started: false, paused: false, status: 'idle', hasConversation: false, sessionId: undefined, sessionKey: undefined } }
+            : n
+        )
+      );
+      // Windows frees the folder a moment after its last process has ended.
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    },
+    [setNodes]
+  );
+  const matchOrchestrator = nodes.find((n) => n.type === 'orchestratorNode' && n.data.teamId === matchTeamId);
+  const matchContenders = nodes
+    .filter((n) => n.type === 'consoleNode' && n.parentId === matchTeamId && acceptsAutomaticPrompts((n.data as unknown as ConsoleNodeData).commandType))
+    .map((n) => {
+      const d = n.data as unknown as ConsoleNodeData;
+      return { consoleId: n.id, label: d.label, commandType: d.commandType };
+    });
+  const openProject = nodes.find((n) => n.type === 'workspaceNode' && n.data.projectPath)?.data.projectPath as string | undefined;
 
   return (
     <div className="fixed inset-0 w-full h-full min-w-0 min-h-0 bg-[#14121a] relative overflow-hidden select-none">
@@ -2263,35 +2123,18 @@ export default function App() {
           )}
         </div>
 
-        {/* Center-Right: Global Limits & Quota Progress Bar Widget */}
-        <QuotaWidget summary={quotaSummary} onResetAll={handleResetAllQuotas} />
-
         {/* Help, Tutorial, Support, Install App, API Keys + Zoom Controls Pill */}
         <div className="pointer-events-none flex items-center gap-2 flex-wrap justify-end *:pointer-events-auto">
-          {/* Restart & Update Button: visible ONLY when an update is available */}
-          {hasUpdate && (
-            <button
-              type="button"
-              onClick={handleRestartAndUpdate}
-              className="animate-pulse flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-[#ff6a3d] text-white shadow-[0_0_20px_rgba(255,106,61,0.85)] text-xs font-bold transition-all cursor-pointer border border-amber-300"
-              title="Une nouvelle mise à jour est prête ! Cliquez pour redémarrer immédiatement avec la dernière version"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>⚡ MàJ dispo ! Redémarrer</span>
-            </button>
-          )}
-
-          {/* Install Desktop App Button (hidden if the user already has the desktop app or is in standalone mode) */}
-          {!isDesktopAppInstalled && (
-            <button
-              type="button"
-              onClick={() => setShowInstallModal(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#ff6a3d] hover:bg-[#ff7d55] text-white shadow-[0_0_18px_-3px_rgba(255,106,61,0.65)] text-xs font-bold transition-all cursor-pointer"
-              title="Installer Agent Canvas comme une vraie Application sur votre PC / Mac (sans navigateur)"
+          {!window.agentCanvasAPI && (
+            <a
+              href={`${REPO_URL}/releases/latest`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#ff6a3d] text-white text-xs font-medium"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Installer l’App</span>
-            </button>
+              <span>Télécharger l'application</span>
+            </a>
           )}
 
           {/* Desktop app: check / download / install updates without leaving the app */}
@@ -2319,7 +2162,7 @@ export default function App() {
             items={[
               ...(window.agentCanvasAPI
                 ? [{ label: 'IA installées', icon: Cpu, onSelect: () => setShowOnboarding(true) }]
-                : [{ label: 'Clés API', icon: Key, onSelect: () => setShowApiKeysModal(true), detail: String(configuredKeysCount) }]),
+                : []),
               { label: 'Tutoriel', icon: GraduationCap, onSelect: () => setShowTutorialModal(true) },
               {
                 label: 'Aide de chaque IA',
@@ -2338,6 +2181,15 @@ export default function App() {
                   setAudioMuted(next);
                   setAudioEnabled(!next);
                   if (!next) playCanvasSound('success');
+                },
+              },
+              {
+                label: 'Notifications',
+                icon: Bell,
+                detail: notificationsOn ? 'Activées' : 'Coupées',
+                onSelect: () => {
+                  localStorage.setItem('agent-canvas:notifications', notificationsOn ? 'off' : 'on');
+                  setNotificationsOn(!notificationsOn);
                 },
               },
               {
@@ -2375,46 +2227,16 @@ export default function App() {
         </div>
       </div>
 
-      {/* Floating App Update Banner when new version is detected */}
-      {hasUpdate && !dismissUpdateBanner && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#1c1a22]/95 backdrop-blur-xl border-2 border-[#ff6a3d] shadow-[0_0_30px_rgba(255,106,61,0.6)] text-xs animate-node-appear">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0" />
-            <span className="font-semibold text-zinc-100 truncate">
-              🚀 Nouvelle mise à jour déployée :{' '}
-              <span className="text-amber-300 font-normal">
-                {remoteUpdateInfo?.description || 'Derniers correctifs disponibles'}
-              </span>
-            </span>
-          </div>
-          <button
-            onClick={handleRestartAndUpdate}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] text-white text-xs font-bold shadow-md transition-all cursor-pointer shrink-0"
-          >
-            <RefreshCw className="w-3 h-3" />
-            <span>Redémarrer & Mettre à jour</span>
-          </button>
-          <button
-            onClick={() => setDismissUpdateBanner(true)}
-            className="text-zinc-400 hover:text-zinc-200 p-1 text-sm shrink-0"
-            title="Masquer l'alerte"
-          >
-            ✕
-          </button>
-        </div>
+      {matchTeamId && matchContenders.length > 0 && (
+        <MatchModal
+          key={matchTeamId}
+          mission={(matchOrchestrator?.data.lastBroadcastPrompt as string) || ''}
+          contenders={matchContenders}
+          projectPath={openProject}
+          onStopConsoles={stopConsoles}
+          onClose={() => setMatchTeamId(null)}
+        />
       )}
-
-      {/* Install Desktop App Modal (1-Click PWA + Windows Launcher) */}
-      <InstallAppModal
-        open={showInstallModal}
-        onClose={() => setShowInstallModal(false)}
-      />
-
-      {/* Personal API Keys Modal for Web / Cloudflare Mode */}
-      <ApiKeysModal
-        isOpen={showApiKeysModal}
-        onClose={() => setShowApiKeysModal(false)}
-      />
 
       {/* Interactive Beginner Tutorial Modal */}
       <OnboardingModal
@@ -2429,18 +2251,17 @@ export default function App() {
       <InteractiveTutorialModal
         isOpen={showTutorialModal}
         onClose={() => setShowTutorialModal(false)}
-        onOpenApiKeys={() => setShowApiKeysModal(true)}
         onOpenAiHelp={() => {
-          setAiHelpTarget({ agent: 'gemini' });
+          setAiHelpTarget({ agent: 'claude' });
           setShowAiHelpModal(true);
         }}
         onOpenSupport={() => {
           setSupportPrefillSubject(undefined);
           setShowSupportModal(true);
         }}
-        onSpawnFreeSquad={handleSpawnFreeSquad}
+        onSpawnFreeSquad={() => handleAddFour(true)}
         onStartAllConsoles={handleStartAll}
-        onFitCanvas={() => rfInstanceRef.current?.fitView({ padding: 0.12, duration: 240 })}
+        onFitCanvas={() => rfInstanceRef.current?.fitView({ padding: FIT_PADDING, duration: 240 })}
       />
 
       {/* Per-AI Help & Terminal Commands Modal */}
@@ -2451,7 +2272,6 @@ export default function App() {
         targetConsoleLabel={aiHelpTarget.consoleLabel}
         onClose={() => setShowAiHelpModal(false)}
         onRunInConsole={handleRunInConsole}
-        onOpenApiKeys={() => setShowApiKeysModal(true)}
         onOpenSupport={(ctx) => {
           setSupportPrefillSubject(ctx);
           setShowSupportModal(true);
@@ -2465,9 +2285,8 @@ export default function App() {
         prefillSubject={supportPrefillSubject}
         activeAgentsSummary={activeAgentsSummary}
         onClose={() => setShowSupportModal(false)}
-        onOpenApiKeys={() => setShowApiKeysModal(true)}
         onOpenAiHelp={() => {
-          setAiHelpTarget({ agent: 'gemini' });
+          setAiHelpTarget({ agent: 'claude' });
           setShowAiHelpModal(true);
         }}
       />
@@ -2496,8 +2315,7 @@ export default function App() {
         memoryNotes={memoryNotes}
         onChangeMemoryNotes={setMemoryNotes}
         onNewConsole={handleAddConsole}
-        onSpawnFour={handleSpawnFour}
-        onSpawnFreeSquad={handleSpawnFreeSquad}
+        onAddFour={handleAddFour}
         onGroup={handleGroupAction}
         onTogglePauseAll={handleTogglePauseAll}
         onRenameAll={handleRenameAll}
@@ -2565,7 +2383,7 @@ export default function App() {
             Ajoute un agent pour afficher la mini-carte
           </div>
         )}
-        <Controls position="bottom-right" showInteractive={false} />
+        <Controls position="bottom-right" showInteractive={false} fitViewOptions={{ padding: FIT_PADDING }} />
       </ReactFlow>
       </div>
     </div>

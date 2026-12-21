@@ -8,12 +8,16 @@ Un canvas infini pour piloter **plusieurs IA en ligne de commande en même temps
 - **Équipes + orchestrateur** : envoie une mission à une équipe et choisis comment elle travaille :
   - **Répartir** : un chef de projet découpe la mission, chaque IA fait sa partie, puis tout est assemblé ;
   - **Relais** : l'IA 1 commence, sa réponse est transmise automatiquement à l'IA 2, etc. ;
-  - **Débat**, **Parallèle**, **Gate & audit de sécurité**.
-- **Workspace** : choisis le dossier de ton projet ; les consoles s'y lancent et le panneau affiche le vrai statut git.
+  - **Match** : toutes les IA font la même tâche, chacune dans sa copie du projet ; tu compares les modifications et tu gardes la meilleure version ;
+  - **Relecture** : une IA code, une autre lit les modifications, lance les tests et demande des corrections (deux fois au maximum) ;
+  - **Débat** et **Parallèle**, dans « Autres modes ».
+- **Projet** : choisis le dossier de ton projet ; les consoles s'y lancent et le panneau affiche le vrai statut git.
 - **Barre de commande** : tape `@` pour envoyer un prompt à une IA, une équipe ou tout le monde.
 - **Un dossier par IA** (au choix) : chaque IA travaille dans sa propre copie du projet. Tu lis ses modifications, puis tu les récupères ou tu les supprimes.
 - **Trois thèmes** : verre noir et blanc, verre transparent qui floute ton bureau (Windows 11, macOS) ou classique. Bouton en haut à droite.
-- Tout est sauvegardé automatiquement ; au redémarrage, aucune IA ne se relance toute seule.
+- **Reprise** : tout est sauvegardé. Au redémarrage, aucune IA ne se relance toute seule, et un clic reprend la conversation (Claude Code, Codex, OpenCode).
+- **Notifications** quand une IA a fini ou t'attend pendant que tu fais autre chose.
+- **Vraie consommation** : les tokens affichés pour Claude Code sont lus dans ses propres fichiers de session.
 
 > Agent Canvas ne contient **aucune IA** et ne donne aucun accès gratuit : il pilote les outils déjà installés sur ton PC, avec **tes** comptes et **tes** quotas.
 
@@ -38,9 +42,9 @@ Les commandes `npm` demandent [Node.js](https://nodejs.org) (version LTS). Aprè
 
 ## Bien démarrer
 
-1. Clique sur **Workspace** et choisis le dossier de ton projet.
-2. Crée 2 consoles (**New console**), choisis une IA pour chacune, puis sélectionne-les et clique sur **Group**.
-3. Dans l'orchestrateur, choisis un mode (par exemple **Relais IA**), écris ta mission et lance-la.
+1. Clique sur **Projet** et choisis le dossier de ton projet.
+2. Crée 2 consoles (**Nouvelle console**), choisis une IA pour chacune, puis sélectionne-les et clique sur **Grouper**.
+3. Dans l'orchestrateur, choisis un mode (par exemple **Relecture**), écris ta mission et lance-la.
 4. La première fois dans un nouveau dossier, certaines IA demandent « Do you trust this folder? » : réponds dans la console, la mission part ensuite toute seule (badge **Action requise**).
 
 ## Sécurité : à lire
@@ -49,7 +53,7 @@ Les commandes `npm` demandent [Node.js](https://nodejs.org) (version LTS). Aprè
 - Mets ton projet sous **git** pour pouvoir annuler ce qu'une IA a cassé, et ne lance jamais d'IA dans un dossier contenant des mots de passe ou des clés.
 - En équipe, une IA transmet sa réponse à la suivante : une erreur peut se propager. Relis avant de valider.
 - Les missions, relais et messages `@all` ne sont envoyés **qu'aux IA**, jamais à une console « System Shell » (PowerShell exécuterait le texte comme des commandes). Si une IA se ferme dans sa console, la mission suivante la relance au lieu d'être tapée dans le terminal.
-- Les jauges de tokens sont une **estimation**, pas ta consommation réelle.
+- Un match fait faire la même tâche plusieurs fois : il consomme le quota de chaque IA.
 
 ## Signaler un problème
 
@@ -73,7 +77,9 @@ npm run dist:win     # crée l'installateur dans release/
 
 Chaque push est vérifié automatiquement (TypeScript, build, tests) par `.github/workflows/ci.yml`.
 
-Organisation du code : `src/App.tsx` (canvas), `src/hooks/` (actions d'équipe, sauvegarde auto), `src/lib/` (fonctions pures testées : texte des terminaux, mise en page, sauvegarde, quotas), `src/components/`, `packages/agent-terminal-text/` (lecture des terminaux, réutilisable), `electron/` (fenêtre, terminaux, mises à jour), `tests/`.
+Organisation du code : `src/App.tsx` (canvas), `src/hooks/` (actions d'équipe, sauvegarde auto), `src/lib/` (fonctions pures testées : texte des terminaux, mise en page, sauvegarde), `src/components/`, `packages/agent-terminal-text/` (lecture des terminaux, réutilisable), `electron/` (fenêtre, terminaux, mises à jour), `tests/`.
+
+Une version au moteur réécrit en Rust (Tauri) existe dans `src-tauri/`. Elle est publiée en version d'essai et ne se met pas à jour toute seule.
 
 Stack : Electron, React, TypeScript, Vite, Tailwind, React Flow (`@xyflow/react`), xterm.js, node-pty.
 

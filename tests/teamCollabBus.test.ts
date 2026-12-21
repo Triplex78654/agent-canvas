@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.stubGlobal('window', new EventTarget());
 import {
   acceptsAutomaticPrompts,
+  buildFallbackTasks,
+  buildReviewPrompt,
+  parseReviewVerdict,
   formatTeammateRelayPrompt,
   parseProjectTaskPlan,
   recordInterAgentMessage,
@@ -57,5 +60,34 @@ describe('automatic prompts', () => {
       expect(acceptsAutomaticPrompts(cmd)).toBe(true);
     }
     expect(acceptsAutomaticPrompts('shell')).toBe(false);
+  });
+});
+
+describe('review verdict', () => {
+  it('reads the last verdict, with or without accents', () => {
+    expect(parseReviewVerdict('Tout est bon.\nVERDICT VALIDÉ')).toBe('approved');
+    expect(parseReviewVerdict('VERDICT : À CORRIGER, il manque un test')).toBe('changes');
+    expect(parseReviewVerdict('**VERDICT** A CORRIGER puis VERDICT VALIDE')).toBe('approved');
+  });
+  it('does not invent a verdict', () => {
+    expect(parseReviewVerdict('Le travail me paraît correct.')).toBeNull();
+  });
+  it('asks the reviewer not to touch the files, on a single line', () => {
+    const prompt = buildReviewPrompt('Claude', 'fait\nfini', 'Corrige le bug');
+    expect(prompt).toContain('Ne modifie aucun fichier');
+    expect(prompt).not.toMatch(/fait\nfini/);
+  });
+});
+
+describe('fallback tasks', () => {
+  const members = [{ id: 'a' }, { id: 'b' }, { id: 'c' }] as any;
+  it('gives one written part to each AI, and a check to the others', () => {
+    const tasks = buildFallbackTasks('1. écrire le code ; 2. écrire les tests', members);
+    expect(tasks.get('a')).toBe('écrire le code');
+    expect(tasks.get('b')).toBe('écrire les tests');
+    expect(tasks.get('c')).toContain('Vérifie');
+  });
+  it('splits a single mission into numbered shares', () => {
+    expect(buildFallbackTasks('Refais la page', members).get('b')).toContain('Partie 2 sur 3');
   });
 });

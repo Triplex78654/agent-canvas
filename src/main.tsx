@@ -21,23 +21,6 @@ import './glass.css';
 import { installTauriBridge, isTauri } from './lib/tauriBridge';
 import { applyTheme, loadTheme } from './lib/theme';
 
-
-window.__agentCanvasDeferredPrompt = null;
-window.addEventListener('beforeinstallprompt', (event) => {
-  event.preventDefault();
-  window.__agentCanvasDeferredPrompt = event as Event & {
-    prompt: () => Promise<void>;
-    userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-  };
-  window.dispatchEvent(new CustomEvent('agent-canvas-pwa-ready'));
-});
-
-if (!isTauri() && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
-}
-
 async function start() {
   // The bridge has to be there before the interface looks for it.
   if (isTauri()) await installTauriBridge();

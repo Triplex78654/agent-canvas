@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Eye, GitMerge, Trash2, X } from 'lucide-react';
 import type { AgentFolder } from '../types';
+import { DiffView } from './DiffView';
 
 /** The separate folders of the AIs: read what each one changed, bring it into the project or delete it. */
 export const AgentFoldersPanel: React.FC<{ projectPath: string; onMerged: () => void }> = ({ projectPath, onMerged }) => {
@@ -102,25 +103,9 @@ export const AgentFoldersPanel: React.FC<{ projectPath: string; onMerged: () => 
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <pre className="flex-1 overflow-auto p-4 text-[12px] leading-relaxed font-mono text-zinc-300 select-text">
-                {(view.diff || 'Aucune modification.').split('\n').map((line, i) => (
-                  <div
-                    key={i}
-                    className={
-                      line.startsWith('diff --git')
-                        ? 'mt-3 font-semibold text-white'
-                        : line.startsWith('+') && !line.startsWith('+++')
-                        ? 'text-[#7ee2a0] bg-[#22c55e]/10'
-                        : line.startsWith('-') && !line.startsWith('---')
-                        ? 'text-[#ff9c9c] bg-[#ef4444]/10'
-                        : undefined
-                    }
-                  >
-                    {line || ' '}
-                  </div>
-                ))}
-                {view.truncated && <p className="mt-3 text-zinc-400">Suite non affichée : les modifications sont trop longues.</p>}
-              </pre>
+              <div className="flex-1 min-h-0 overflow-hidden flex">
+                <DiffView diff={view.diff} truncated={view.truncated} />
+              </div>
             </div>
           </div>,
           host

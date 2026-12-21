@@ -21,6 +21,8 @@ export async function installTauriBridge() {
     platform: env.platform,
     desktopGlass: env.desktopGlass,
     setDesktopGlass: (enabled) => invoke('set_desktop_glass', { enabled }),
+    getClaudeUsage: (sessionId) => invoke('claude_usage', { sessionId }),
+    notify: (title, body) => invoke('notify', { title, body }),
     listAgentFolders: (projectPath) => folders('list', projectPath),
     diffAgentFolder: (projectPath, branch) => folders('diff', projectPath, branch),
     mergeAgentFolder: (projectPath, branch) => folders('merge', projectPath, branch),

@@ -1,6 +1,6 @@
 {
   "name": "agent-canvas",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "Agent Canvas - Canvas infini pour piloter plusieurs IA en ligne de commande (Claude Code, Codex, Gemini CLI, Antigravity, Ollama…)",
   "main": "electron/main.cjs",
@@ -8,14 +8,12 @@
     "dev:vite": "vite --port 5173 --strictPort",
     "dev:electron": "wait-on tcp:5173 && electron .",
     "dev": "concurrently -k \"npm:dev:vite\" \"npm:dev:electron\"",
-    "build": "node scripts/generate-version.cjs && tsc -b && vite build",
+    "build": "tsc -b && vite build",
     "test": "vitest run --dir tests",
     "rust:dev": "tauri dev",
     "rust:build": "tauri build",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test:desktop": "node tests/desktop/desktop.mjs",
-    "preview:web": "npm run build && vite preview --port 4173",
-    "deploy:cloudflare": "npm run build && npx wrangler pages deploy dist --project-name agent-canvas --branch main --commit-dirty=true",
     "dist:win": "npm run build && electron-builder --win nsis --publish never",
     "release:win": "npm run build && electron-builder --win nsis --publish always"
   },
