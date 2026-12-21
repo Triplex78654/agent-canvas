@@ -18,9 +18,9 @@ import '@fontsource/jetbrains-mono/latin-600.css';
 import '@fontsource/jetbrains-mono/latin-ext-600.css';
 import './index.css';
 import './glass.css';
+import { installTauriBridge, isTauri } from './lib/tauriBridge';
 import { applyTheme, loadTheme } from './lib/theme';
 
-applyTheme(loadTheme());
 
 window.__agentCanvasDeferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (event) => {
@@ -32,14 +32,23 @@ window.addEventListener('beforeinstallprompt', (event) => {
   window.dispatchEvent(new CustomEvent('agent-canvas-pwa-ready'));
 });
 
-if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+if (!isTauri() && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+async function start() {
+  // The bridge has to be there before the interface looks for it.
+  if (isTauri()) await installTauriBridge();
+  const theme = loadTheme();
+  applyTheme(theme);
+  if (isTauri() && theme === 'desktop') void window.agentCanvasAPI?.setDesktopGlass?.(true);
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+  );
+}
+
+void start();

@@ -2,6 +2,7 @@
  * Drives the real desktop app (Electron, real terminals) on a throwaway project:
  * separate folders, detection of a closed AI, changes view, merge, see-through window.
  * Run with: npm run test:desktop
+ * The Rust version is driven the same way on Windows: RUST_APP=<path of the debug .exe>
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -9,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { _electron } from 'playwright-core';
+import { _electron, chromium } from 'playwright-core';
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, '../..');
@@ -18,6 +19,7 @@ const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-
 const project = path.join(tmp, 'project');
 const userData = path.join(tmp, 'user-data');
 const isWin = process.platform === 'win32';
+const rustApp = process.env.RUST_APP;
 fs.mkdirSync(shots, { recursive: true });
 fs.mkdirSync(project);
 fs.mkdirSync(userData);
@@ -48,7 +50,7 @@ fs.writeFileSync(
   })
 );
 
-const vite = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), '--port', '5173', '--strictPort'], { cwd: root, stdio: 'ignore' });
+const vite = rustApp ? null : spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), '--port', '5173', '--strictPort'], { cwd: root, stdio: 'ignore' });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, check, timeout = 40_000) {
   const end = Date.now() + timeout;
@@ -58,7 +60,31 @@ async function until(what, check, timeout = 40_000) {
     await wait(300);
   }
 }
+async function launchRust() {
+  const child = spawn(rustApp, [], {
+    env: { ...process.env, AGENT_CANVAS_DATA_DIR: userData, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333', WEBVIEW2_USER_DATA_FOLDER: path.join(tmp, 'webview') },
+    stdio: 'inherit',
+  });
+  await until('the Rust window answers', async () => (await fetch('http://127.0.0.1:9333/json/version')).ok);
+  const browser = await chromium.connectOverCDP('http://127.0.0.1:9333');
+  await until('the page is there', async () => browser.contexts()[0]?.pages().length > 0);
+  const page = browser.contexts()[0].pages()[0];
+  const close = async () => {
+    await browser.close().catch(() => {});
+    // Closed like the user would, then waited for.
+    execFileSync('taskkill', ['/PID', String(child.pid)], { stdio: 'ignore' });
+    await until('the app has closed', async () => child.exitCode !== null, 15_000);
+  };
+  return { app: { close }, page };
+}
 async function launch(...extra) {
+  if (rustApp) {
+    const started = await launchRust();
+    await started.page.evaluate(() => localStorage.setItem('agent-canvas:tutorial-seen:v1', '1'));
+    started.page.on('dialog', (d) => d.accept().catch(() => {}));
+    await started.page.locator('.react-flow__node').first().waitFor({ timeout: 40_000 });
+    return started;
+  }
   const app = await _electron.launch({
     executablePath: require('electron'),
     args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), `--user-data-dir=${userData}`, root, ...extra],
@@ -76,7 +102,7 @@ async function launch(...extra) {
 let app;
 let page;
 try {
-  await until('dev server is up', async () => (await fetch('http://localhost:5173')).ok);
+  if (!rustApp) await until('dev server is up', async () => (await fetch('http://localhost:5173')).ok);
   ({ app, page } = await launch());
   const onboarding = page.getByText("J'ai compris les coûts et les risques.");
   if (await onboarding.isVisible().catch(() => false)) {
@@ -92,7 +118,7 @@ try {
   assert.equal(fs.existsSync(path.join(project, 'ai.txt')), false, 'the project itself must stay untouched');
   assert.equal((await state()).atShellPrompt, false, 'the AI is still running');
   console.log('terminal mode:', (await state()).mode);
-  if (isWin) assert.equal((await state()).mode, 'node-pty');
+  if (isWin) assert.equal((await state()).mode, rustApp ? 'rust-pty' : 'node-pty');
   await until('the closed AI is noticed', async () => (await state()).atShellPrompt === true);
 
   const row = page.locator('.react-flow__node-workspaceNode').getByTitle('Voir ce que cette IA a changé');
@@ -124,7 +150,7 @@ try {
       const file = path.join(shots, `${name}-screen.png`).replaceAll("'", "''");
       execFileSync('powershell.exe', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $i.Save('${file}')`]);
     };
-    const win = (fn) => app.evaluate(({ BrowserWindow }, f) => BrowserWindow.getAllWindows()[0][f](), fn);
+    const win = async (fn) => !rustApp && app.evaluate(({ BrowserWindow }, f) => BrowserWindow.getAllWindows()[0][f](), fn);
     await capture('3-glass');
     await win('maximize');
     await capture('4-glass-max');
@@ -139,7 +165,7 @@ try {
   process.exitCode = 1;
   await app?.close().catch(() => {});
 } finally {
-  vite.kill();
+  vite?.kill();
   try {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   } catch (_) {}

@@ -10,6 +10,9 @@
     "dev": "concurrently -k \"npm:dev:vite\" \"npm:dev:electron\"",
     "build": "node scripts/generate-version.cjs && tsc -b && vite build",
     "test": "vitest run --dir tests",
+    "rust:dev": "tauri dev",
+    "rust:build": "tauri build",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test:desktop": "node tests/desktop/desktop.mjs",
     "preview:web": "npm run build && vite preview --port 4173",
     "deploy:cloudflare": "npm run build && npx wrangler pages deploy dist --project-name agent-canvas --branch main --commit-dirty=true",
@@ -19,6 +22,7 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
+    "@tauri-apps/api": "^2.13.0",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",
     "@xyflow/react": "^12.4.2",
@@ -32,6 +36,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
