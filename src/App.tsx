@@ -32,6 +32,8 @@ import {
   Search,
   Volume2,
   VolumeX,
+  Cpu,
+  Maximize2,
 } from 'lucide-react';
 import {
   AppVersionInfo,
@@ -70,7 +72,9 @@ import { computeQuotaSummary } from './lib/quota';
 import { QuotaWidget } from './components/QuotaWidget';
 import { AppUpdateButton } from './components/AppUpdateButton';
 import { ThemeToggle } from './components/ThemeToggle';
-import { CanvasZoomControls } from './components/CanvasZoomControls';
+import { AgentSidebar } from './components/AgentSidebar';
+import { MoreMenu } from './components/MoreMenu';
+import { listAgents } from './lib/agentList';
 import { BUILTIN_PRESETS, DEFAULT_MEMORY_NOTES } from './data/builtinPresets';
 import { STARTER_MISSION, pickStarterAgents } from './lib/starterTeam';
 import type { DetectedCli } from './types';
@@ -2218,30 +2222,24 @@ export default function App() {
   );
 
 
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('agent-canvas:sidebar') !== 'closed');
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((open) => {
+      localStorage.setItem('agent-canvas:sidebar', open ? 'closed' : 'open');
+      return !open;
+    });
+  }, []);
+  const agentList = useMemo(() => listAgents(nodes), [nodes]);
+
   return (
     <div className="fixed inset-0 w-full h-full min-w-0 min-h-0 bg-[#14121a] relative overflow-hidden select-none">
       {/* Top Bar: Brand + Live Stats + Global Quota Progress Bar + Persistence Status */}
       <div className="app-top-bar absolute top-4 left-4 right-4 z-20 flex items-center justify-between gap-3 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-3 px-4 py-2 rounded-2xl bg-[#1c1a22]/90 backdrop-blur-xl border border-[#2d2a37] shadow-card">
           <div className="w-2.5 h-2.5 rounded-full bg-[#ff6a3d] shadow-[0_0_12px_#ff6a3d]" />
-          <span className="font-semibold text-sm tracking-tight text-zinc-100">
+          <span className="font-semibold text-sm tracking-tight text-zinc-100 whitespace-nowrap">
             Agent Canvas
           </span>
-
-          <div className="h-4 w-[1px] bg-[#2d2a37] mx-0.5" />
-
-          <div className="flex items-center gap-3 text-xs text-zinc-400">
-            <span>
-              <strong className="text-zinc-100">{stats.consoles}</strong> agents
-            </span>
-            <span>
-              <strong className="text-[#ff6a3d]">{stats.teams}</strong> équipes
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#22c55e] shadow-[0_0_6px_#22c55e]" />
-              {stats.running} running
-            </span>
-          </div>
 
           {stats.idle > 0 && (
             <button
@@ -2250,7 +2248,7 @@ export default function App() {
               title="Démarrer toutes les consoles au repos"
             >
               <Play className="w-3 h-3 fill-current" />
-              <span>Start all ({stats.idle})</span>
+              <span className="whitespace-nowrap">Tout démarrer ({stats.idle})</span>
             </button>
           )}
 
@@ -2301,43 +2299,6 @@ export default function App() {
             <AppUpdateButton update={appUpdate} version={appVersion} onClick={handleUpdateClick} />
           )}
 
-          {/* First-launch checklist (installed AIs, costs, safety) */}
-          {Boolean(window.agentCanvasAPI) && (
-            <button
-              type="button"
-              onClick={() => setShowOnboarding(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border border-[#2d2a37] shadow-card text-xs text-zinc-200 transition-colors cursor-pointer"
-              title="Voir quelles IA sont installées sur ce PC, les coûts et les règles de sécurité"
-            >
-              <span className="font-semibold">Mes IA</span>
-            </button>
-          )}
-
-          {/* Interactive Tutorial Button */}
-          <button
-            type="button"
-            onClick={() => setShowTutorialModal(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border border-amber-500/40 shadow-card text-xs text-amber-200 transition-colors cursor-pointer"
-            title="Ouvrir le Tutoriel Interactif pour débutants"
-          >
-            <GraduationCap className="w-3.5 h-3.5 text-amber-400" />
-            <span className="font-semibold">Tuto</span>
-          </button>
-
-          {/* AI Guide & Commands Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setAiHelpTarget({ agent: 'gemini' });
-              setShowAiHelpModal(true);
-            }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border border-[#2d2a37] shadow-card text-xs text-zinc-200 transition-colors cursor-pointer"
-            title="Voir les explications et commandes de chaque IA"
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-[#ff6a3d]" />
-            <span className="font-medium">Aide IA</span>
-          </button>
-
           {/* Global Cross-Terminal Search (Ctrl+Shift+F) */}
           <button
             type="button"
@@ -2354,75 +2315,46 @@ export default function App() {
 
           <ThemeToggle />
 
-          {/* Audio Chimes Toggle */}
-          <button
-            type="button"
-            onClick={() => {
-              const next = !audioMuted;
-              setAudioMuted(next);
-              setAudioEnabled(!next);
-              if (!next) {
-                playCanvasSound('success');
-              }
-            }}
-            className={`flex items-center gap-1.5 px-2.5 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border shadow-card text-xs transition-colors cursor-pointer ${
-              audioMuted
-                ? 'border-zinc-700 text-zinc-500'
-                : 'border-emerald-500/40 text-emerald-300'
-            }`}
-            title={audioMuted ? 'Activer les sons sonores Web Audio' : 'Couper les sons sonores'}
-          >
-            {audioMuted ? (
-              <VolumeX className="w-3.5 h-3.5" />
-            ) : (
-              <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-            )}
-            <span className="hidden sm:inline font-medium">
-              {audioMuted ? 'Sons OFF' : 'Sons ON'}
-            </span>
-          </button>
-
-          {/* Direct Support Button (report a problem) */}
-          <button
-            type="button"
-            onClick={() => {
-              setSupportPrefillSubject(undefined);
-              setShowSupportModal(true);
-            }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border border-emerald-500/40 shadow-card text-xs text-emerald-300 transition-colors cursor-pointer"
-            title="Un problème ? Signaler-le (ticket GitHub pré-rempli)"
-          >
-            <LifeBuoy className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="font-semibold">Support</span>
-          </button>
-
-          {/* Personal API Keys Button (Web Mode only - hidden in Electron Desktop where CLI is native) */}
-          {!Boolean((window as any).agentCanvasAPI) && (
-            <button
-              type="button"
-              onClick={() => setShowApiKeysModal(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border border-[#2d2a37] shadow-card text-xs text-zinc-200 transition-colors cursor-pointer"
-              title="Configurer vos propres clés API (stockées localement dans votre navigateur)"
-            >
-              <Key className="w-3.5 h-3.5 text-[#ff6a3d]" />
-              <span className="font-medium">Clés API</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
-                  configuredKeysCount > 0
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-zinc-800 text-zinc-400'
-                }`}
-              >
-                {configuredKeysCount}
-              </span>
-            </button>
-          )}
-
-          {/* Quick Canvas Zoom & Fit Controls */}
-          <CanvasZoomControls
-            rfInstanceRef={rfInstanceRef}
-            autoScale={autoScaleWindow}
-            onAutoScaleChange={setAutoScaleWindow}
+          <MoreMenu
+            items={[
+              ...(window.agentCanvasAPI
+                ? [{ label: 'IA installées', icon: Cpu, onSelect: () => setShowOnboarding(true) }]
+                : [{ label: 'Clés API', icon: Key, onSelect: () => setShowApiKeysModal(true), detail: String(configuredKeysCount) }]),
+              { label: 'Tutoriel', icon: GraduationCap, onSelect: () => setShowTutorialModal(true) },
+              {
+                label: 'Aide de chaque IA',
+                icon: HelpCircle,
+                onSelect: () => {
+                  setAiHelpTarget({ agent: 'claude' });
+                  setShowAiHelpModal(true);
+                },
+              },
+              {
+                label: 'Sons',
+                icon: audioMuted ? VolumeX : Volume2,
+                detail: audioMuted ? 'Coupés' : 'Activés',
+                onSelect: () => {
+                  const next = !audioMuted;
+                  setAudioMuted(next);
+                  setAudioEnabled(!next);
+                  if (!next) playCanvasSound('success');
+                },
+              },
+              {
+                label: 'Recadrage auto',
+                icon: Maximize2,
+                detail: autoScaleWindow ? 'Oui' : 'Non',
+                onSelect: () => setAutoScaleWindow(!autoScaleWindow),
+              },
+              {
+                label: 'Signaler un problème',
+                icon: LifeBuoy,
+                onSelect: () => {
+                  setSupportPrefillSubject(undefined);
+                  setShowSupportModal(true);
+                },
+              },
+            ]}
           />
 
           <div
@@ -2578,6 +2510,9 @@ export default function App() {
         onSpawnTrigger={handleSpawnTrigger}
       />
 
+      <AgentSidebar agents={agentList} open={sidebarOpen} onToggle={toggleSidebar} onFocus={handleFocusNode} />
+
+      <div className={`absolute inset-y-0 right-0 ${sidebarOpen ? 'left-[264px]' : 'left-0'}`}>
       <ReactFlow
         nodes={displayNodes}
         edges={displayEdges}
@@ -2605,7 +2540,7 @@ export default function App() {
           color="#2d2a37"
         />
         <MiniMap
-          position="bottom-left"
+          position="bottom-right"
           ariaLabel="Mini-carte du canvas"
           pannable
           zoomable
@@ -2626,12 +2561,13 @@ export default function App() {
           }}
         />
         {displayNodes.length === 0 && (
-          <div className="empty-minimap-hint pointer-events-none absolute bottom-[5px] left-[5px] z-10 flex h-[150px] w-[200px] items-center justify-center px-4 text-center text-[11px] text-zinc-500">
+          <div className="empty-minimap-hint pointer-events-none absolute bottom-[5px] right-[5px] z-10 flex h-[150px] w-[200px] items-center justify-center px-4 text-center text-[11px] text-zinc-500">
             Ajoute un agent pour afficher la mini-carte
           </div>
         )}
         <Controls position="bottom-right" showInteractive={false} />
       </ReactFlow>
+      </div>
     </div>
   );
 }

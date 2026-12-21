@@ -53,7 +53,7 @@ const ISSUE_CATEGORIES = [
     id: 'display-bug',
     label: '🐞 Bug d’affichage / Fenêtre bloquée ou mal cadrée',
     autoAdvice:
-      'Astuce immédiate : clique sur le bouton "Tout cadrer" ou "100%" en haut à droite de l’écran pour recentrer toutes les fenêtres.',
+      'Astuce immédiate : clique sur le carré en bas à droite, à côté de la mini-carte, pour recentrer toutes les fenêtres.',
   },
   {
     id: 'other',

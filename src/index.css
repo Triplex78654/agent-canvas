@@ -225,3 +225,9 @@
 .animate-cable-pulse {
   animation: cableDashFlow 0.35s linear infinite;
 }
+
+/* Bottom right: mini-map above the dock, zoom buttons beside it. */
+.react-flow__controls.right {
+  bottom: 140px !important;
+  right: 214px !important;
+}

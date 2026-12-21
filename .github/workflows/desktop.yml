@@ -30,3 +30,13 @@ jobs:
         with:
           name: screenshots
           path: ${{ runner.temp }}/shots
+      - name: preview
+        if: always()
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem "$env:RUNNER_TEMP/shots" -Filter '*glass*.png' | ForEach-Object {
+            $s=[Drawing.Image]::FromFile($_.FullName); $w=640; $h=[int]($s.Height*$w/$s.Width)
+            $b=New-Object Drawing.Bitmap $s,$w,$h; $m=New-Object IO.MemoryStream; $b.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg)
+            "IMG $($_.Name) " + [Convert]::ToBase64String($m.ToArray())
+          }
