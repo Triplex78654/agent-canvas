@@ -62,7 +62,7 @@ async function until(what, check, timeout = 40_000) {
 }
 async function launchRust() {
   const child = spawn(rustApp, [], {
-    env: { ...process.env, AGENT_CANVAS_DATA_DIR: userData, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333', WEBVIEW2_USER_DATA_FOLDER: path.join(tmp, 'webview') },
+    env: { ...process.env, AGENT_CANVAS_DATA_DIR: userData, AGENT_CANVAS_DEBUG_PORT: '9333', WEBVIEW2_USER_DATA_FOLDER: path.join(tmp, 'webview') },
     stdio: 'inherit',
   });
   await until('the Rust window answers', async () => (await fetch('http://127.0.0.1:9333/json/version')).ok);

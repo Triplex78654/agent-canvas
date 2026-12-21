@@ -282,6 +282,12 @@ pub fn run() {
                 .transparent(desktop_glass_supported())
                 .disable_drag_drop_handler()
                 .on_navigation(is_own_page);
+            // Test builds only: lets the automatic test drive the window.
+            #[cfg(all(windows, debug_assertions))]
+            let window = match std::env::var("AGENT_CANVAS_DEBUG_PORT") {
+                Ok(port) => window.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}")),
+                Err(_) => window,
+            };
             window.build()?;
             Ok(())
         })
