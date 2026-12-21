@@ -69,6 +69,7 @@ async function launchRust() {
   const browser = await chromium.connectOverCDP('http://127.0.0.1:9333');
   await until('the page is there', async () => browser.contexts()[0]?.pages().length > 0);
   const page = browser.contexts()[0].pages()[0];
+  await until('the interface is loaded', async () => page.evaluate(() => Boolean(window.agentCanvasAPI)));
   const close = async () => {
     await browser.close().catch(() => {});
     // Closed like the user would, then waited for.
