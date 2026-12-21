@@ -28,6 +28,13 @@ describe('one folder per AI', { timeout: 60_000 }, () => {
   });
   afterEach(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
+  it('accepts simultaneous requests, even twice for the same AI', async () => {
+    const ids = ['console-1', 'console-1', 'console-2', 'console-3', 'console-2'];
+    const all = await Promise.all(ids.map((id) => wt.prepareWorktree(base, project, id, 'claude', id)));
+    expect(all.map((r) => r.error)).toEqual(ids.map(() => undefined));
+    expect(new Set(all.map((r) => r.path)).size).toBe(3);
+  });
+
   it('keeps two AIs apart, shows their changes and merges them one by one', async () => {
     const one = await wt.prepareWorktree(base, project, 'console-1', 'claude', 'Claude Architect');
     const two = await wt.prepareWorktree(base, project, 'console-2', 'codex');

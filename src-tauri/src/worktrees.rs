@@ -79,7 +79,12 @@ fn merge_base(root: &Path, branch: &str) -> String {
 }
 
 /// Folder of a console, created from the project's last commit on first use, then reused.
+/// Git refuses two of these at once in the same project (locked files), and a console asks for its folder twice
+/// when a mission opens it: one at a time.
+static IN_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn prepare(base: &Path, project: &Path, console_id: &str, command: &str, label: &str) -> Result<(PathBuf, String), String> {
+    let _turn = IN_TURN.lock().unwrap_or_else(|e| e.into_inner());
     let p = open_project(base, project)?;
     let slug = format!("{command}-{}", short_hash(console_id));
     if !valid_slug(&slug) {
@@ -153,6 +158,7 @@ pub fn diff(base: &Path, project: &Path, branch: &str) -> Result<(String, bool),
 
 /// Commits the AI's work on its branch and merges it. On a conflict, nothing changes in the project.
 pub fn merge(base: &Path, project: &Path, branch: &str) -> Result<(), String> {
+    let _turn = IN_TURN.lock().unwrap_or_else(|e| e.into_inner());
     let (root, dir) = resolve(base, project, branch)?;
     let dirty = git(&root, &["status", "--porcelain", "--untracked-files=no"]);
     if !dirty.ok {
@@ -183,6 +189,7 @@ pub fn merge(base: &Path, project: &Path, branch: &str) -> Result<(), String> {
 }
 
 pub fn remove(base: &Path, project: &Path, branch: &str, force: bool) -> Result<(), RemoveError> {
+    let _turn = IN_TURN.lock().unwrap_or_else(|e| e.into_inner());
     let (root, dir) = resolve(base, project, branch).map_err(RemoveError::Failed)?;
     if !force {
         let pending = !git(&dir, &["status", "--porcelain"]).out.trim().is_empty();
@@ -218,6 +225,19 @@ mod tests {
         git(&project, &["add", "."]);
         assert!(git(&project, &["commit", "-qm", "first"]).ok);
         Fixture { base: tmp.path().join("data"), project, _tmp: tmp }
+    }
+
+    #[test]
+    fn accepts_simultaneous_requests() {
+        let f = fixture();
+        let results: Vec<_> = std::thread::scope(|s| {
+            let started: Vec<_> = ["c1", "c1", "c2", "c3", "c2"]
+                .map(|id| s.spawn({ let f = &f; move || prepare(&f.base, &f.project, id, "claude", id) }))
+                .into_iter()
+                .collect();
+            started.into_iter().map(|t| t.join().unwrap()).collect()
+        });
+        assert!(results.iter().all(|r| r.is_ok()), "{results:?}");
     }
 
     #[test]

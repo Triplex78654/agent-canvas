@@ -145,7 +145,7 @@ try {
   await page.getByTitle('Fermer', { exact: true }).click();
   await page.getByTitle('Ajouter ce travail à mon projet').click();
   await until('the work reached the project', async () => fs.existsSync(path.join(project, 'ai.txt')));
-  assert.equal(git('status', '--porcelain').trim(), '');
+  await until('the merge is complete', async () => git('status', '--porcelain').trim() === '');
   await page.evaluate(() => window.agentCanvasAPI.killPty('console-1'));
   await app.close();
 

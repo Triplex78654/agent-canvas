@@ -171,4 +171,23 @@ async function removeWorktree(baseDir, projectPath, branch, force = false) {
   return { ok: true };
 }
 
-module.exports = { prepareWorktree, listWorktrees, diffWorktree, mergeWorktree, removeWorktree };
+/**
+ * Git refuses two of these at once in the same project (locked files), and a console asks for its folder twice
+ * when a mission opens it: one at a time, in order.
+ */
+let queue = Promise.resolve();
+const inTurn =
+  (fn) =>
+  (...args) => {
+    const run = queue.then(() => fn(...args));
+    queue = run.catch(() => {});
+    return run;
+  };
+
+module.exports = {
+  prepareWorktree: inTurn(prepareWorktree),
+  mergeWorktree: inTurn(mergeWorktree),
+  removeWorktree: inTurn(removeWorktree),
+  listWorktrees,
+  diffWorktree,
+};
