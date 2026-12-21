@@ -1,0 +1,26 @@
+{
+  "name": "agent-terminal-text",
+  "version": "0.1.0",
+  "description": "Read what AI coding CLIs (Claude Code, Codex, Gemini CLI, Ollama) print in a terminal: clean replies, blocked/working state, account errors.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepublishOnly": "npm test"
+  },
+  "keywords": ["claude-code", "codex", "gemini-cli", "ollama", "terminal", "pty", "ansi", "ai-agents"],
+  "engines": { "node": ">=18" },
+  "devDependencies": { "typescript": "~5.7.2" },
+  "author": "Triplex78654",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Triplex78654/agent-canvas.git",
+    "directory": "packages/agent-terminal-text"
+  }
+}

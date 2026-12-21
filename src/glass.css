@@ -1,0 +1,91 @@
+/* "Glass" theme: frosted panels over a soft colour wallpaper. Switched by <html data-theme="glass">.
+   It restyles the existing colour classes, so components keep a single markup for both themes.
+   Terminals stay opaque on purpose: text has to remain readable. */
+[data-theme='glass'] {
+  --glass-panel: rgba(30, 32, 52, 0.52);
+  --glass-raised: rgba(255, 255, 255, 0.07);
+  --glass-well: rgba(8, 10, 24, 0.34);
+  --glass-line: rgba(255, 255, 255, 0.16);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+}
+
+[data-theme='glass'] #root > div {
+  background:
+    radial-gradient(52vw 60vh at 8% 4%, #3a6df0 0%, transparent 70%),
+    radial-gradient(46vw 58vh at 92% 8%, #a24be0 0%, transparent 70%),
+    radial-gradient(54vw 60vh at 84% 100%, #e0603f 0%, transparent 68%),
+    radial-gradient(50vw 58vh at 14% 100%, #0f9a9a 0%, transparent 70%),
+    #171a38;
+}
+[data-theme='glass'] .react-flow,
+[data-theme='glass'] .react-flow__background {
+  background-color: transparent !important;
+}
+[data-theme='glass'] .react-flow__background circle {
+  fill: rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Panels, cards and pills */
+[data-theme='glass'] #root > div :is([class^='bg-[#1c1a22]'], [class*=' bg-[#1c1a22]']) {
+  background-color: var(--glass-panel);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: blur(26px) saturate(170%);
+  box-shadow: var(--glass-shine), 0 18px 44px -12px rgba(4, 6, 24, 0.55);
+}
+/* A panel inside a panel is not blurred twice (cheaper, and it keeps the glass clear). */
+[data-theme='glass'] #root > div :is([class^='bg-[#1c1a22]'], [class*=' bg-[#1c1a22]'])
+  :is([class^='bg-[#1c1a22]'], [class*=' bg-[#1c1a22]']) {
+  background-color: var(--glass-raised);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+/* Headers and raised rows */
+[data-theme='glass'] :is([class^='bg-[#221f29]'], [class*=' bg-[#221f29]'], [class^='bg-[#24212c]'], [class*=' bg-[#24212c]'], [class^='bg-[#191720]'], [class*=' bg-[#191720]']) {
+  background-color: var(--glass-raised);
+}
+/* Inputs and inset areas */
+[data-theme='glass'] #root > div :is([class^='bg-[#14121a]'], [class*=' bg-[#14121a]'], [class^='bg-[#121017]'], [class*=' bg-[#121017]'], [class^='bg-[#16141c]'], [class*=' bg-[#16141c]']) {
+  background-color: var(--glass-well);
+}
+[data-theme='glass'] :is([class*='border-[#2d2a37]'], [class*='border-[#24212e]'], [class*='border-[#14121a]']) {
+  border-color: var(--glass-line);
+}
+[data-theme='glass'] :is(button, a)[class*='hover:bg-']:is([class*='bg-[#1c1a22]'], [class*='bg-[#14121a]']):hover {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* Full-screen dialogs: lighter veil, denser glass so long texts stay readable */
+[data-theme='glass'] [class*='bg-black/7'] {
+  background-color: rgba(8, 10, 28, 0.42);
+}
+[data-theme='glass'] #root [class*='bg-black/7'] :is([class^='bg-[#1c1a22]'], [class*=' bg-[#1c1a22]']) {
+  background-color: rgba(28, 30, 52, 0.84);
+}
+
+/* Secondary texts are lifted to keep their contrast on a brighter background */
+[data-theme='glass'] .text-zinc-400 { color: #d3d5e2; }
+[data-theme='glass'] .text-zinc-500 { color: #b9bccd; }
+
+[data-theme='glass'] .xterm-viewport,
+[data-theme='glass'] .xterm { background-color: #12131f !important; }
+[data-theme='glass'] .react-flow__minimap {
+  background-color: var(--glass-panel) !important;
+  border-color: var(--glass-line) !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme='glass'] {
+    --glass-panel: #23253c;
+    --glass-raised: #2d3049;
+    --glass-well: #171929;
+  }
+}
+
+[data-theme='glass'] .react-flow__minimap {
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
+  overflow: hidden;
+}
+[data-theme='glass'] .react-flow__minimap-mask { fill: rgba(8, 10, 24, 0.45); }
+[data-theme='glass'] .text-\[\#ff6a3d\] { color: #ff9470; }

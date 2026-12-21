@@ -1,0 +1,21 @@
+name: Bug / Problème
+description: Something does not work / Quelque chose ne marche pas
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: Steps to reproduce, and what you expected. Remove any key or password.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Agent Canvas version
+      placeholder: 1.5.0
+    validations: { required: true }
+  - type: input
+    id: cli
+    attributes:
+      label: AI and its version / IA et sa version
+      placeholder: Claude Code, Codex…

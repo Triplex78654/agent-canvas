@@ -17,6 +17,10 @@ import '@fontsource/jetbrains-mono/latin-ext-500.css';
 import '@fontsource/jetbrains-mono/latin-600.css';
 import '@fontsource/jetbrains-mono/latin-ext-600.css';
 import './index.css';
+import './glass.css';
+import { applyTheme, loadTheme } from './lib/theme';
+
+applyTheme(loadTheme());
 
 window.__agentCanvasDeferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (event) => {

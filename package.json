@@ -9,7 +9,7 @@
     "dev:electron": "wait-on tcp:5173 && electron .",
     "dev": "concurrently -k \"npm:dev:vite\" \"npm:dev:electron\"",
     "build": "node scripts/generate-version.cjs && tsc -b && vite build",
-    "test": "vitest run",
+    "test": "vitest run --dir tests",
     "preview:web": "npm run build && vite preview --port 4173",
     "deploy:cloudflare": "npm run build && npx wrangler pages deploy dist --project-name agent-canvas --branch main --commit-dirty=true",
     "dist:win": "npm run build && electron-builder --win nsis --publish never",

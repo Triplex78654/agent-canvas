@@ -1,78 +1,86 @@
 # Agent Canvas
 
-Un canvas infini pour piloter **plusieurs IA en ligne de commande en même temps** (Claude Code, Codex, Gemini CLI, Antigravity, Ollama, Qwen, Aider, OpenCode…), les regrouper en équipes et les faire travailler ensemble grâce à un orchestrateur.
+**English** · [Français](README.fr.md)
 
-- **Consoles** : chaque carte est un vrai terminal où tourne une IA (ou un simple PowerShell).
-- **Équipes + orchestrateur** : envoie une mission à une équipe et choisis comment elle travaille :
-  - **Répartir** : un chef de projet découpe la mission, chaque IA fait sa partie, puis tout est assemblé ;
-  - **Relais** : l'IA 1 commence, sa réponse est transmise automatiquement à l'IA 2, etc. ;
-  - **Débat**, **Parallèle**, **Gate & audit de sécurité**.
-- **Workspace** : choisis le dossier de ton projet ; les consoles s'y lancent et le panneau affiche le vrai statut git.
-- **Barre de commande** : tape `@` pour envoyer un prompt à une IA, une équipe ou tout le monde.
-- Tout est sauvegardé automatiquement ; au redémarrage, aucune IA ne se relance toute seule.
+[![Tests](https://github.com/Triplex78654/agent-canvas/actions/workflows/ci.yml/badge.svg)](https://github.com/Triplex78654/agent-canvas/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Triplex78654/agent-canvas)](https://github.com/Triplex78654/agent-canvas/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> Agent Canvas ne contient **aucune IA** et ne donne aucun accès gratuit : il pilote les outils déjà installés sur ton PC, avec **tes** comptes et **tes** quotas.
+An infinite canvas to run **several command-line AIs at the same time** (Claude Code, Codex, Gemini CLI, Antigravity, Ollama, Qwen, Aider, OpenCode…), group them into teams and make them work together.
 
-## Installation (Windows)
+![Choosing a relay, writing a team mission and moving around the canvas](docs/demo.gif)
 
-1. Télécharge `Agent-Canvas-Setup-x.y.z.exe` dans les [Releases](https://github.com/Triplex78654/agent-canvas/releases/latest).
-2. Lance-le. L'app n'étant pas signée, Windows peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires**, puis **Exécuter quand même**.
-3. Au premier lancement, l'écran **« Mes IA »** te dit quelles IA sont déjà installées et comment installer les autres.
+> The interface is currently in French. An English version is the most useful thing you could help with: see [CONTRIBUTING](CONTRIBUTING.md).
 
-Les mises à jour se font **dans l'app** : elle vérifie toute seule au démarrage (et toutes les 6 h), ou via le bouton **Mises à jour** en haut à droite. La nouvelle version se télécharge en arrière-plan, puis le bouton affiche **« vX.Y.Z prête · Redémarrer »**. Pas besoin de retourner sur GitHub.
+## What it does
 
-### Installer au moins une IA
+- **Consoles**: each card is a real terminal running an AI, or a plain PowerShell.
+- **Teams**: send one mission to several AIs and choose how they work:
 
-| IA | Installation | Compte nécessaire |
+| Mode | What happens |
+|---|---|
+| Split | A lead AI divides the mission, each AI does its part, then the results are assembled |
+| Relay | The first AI's answer is passed to the second, and so on |
+| Debate | The AIs challenge each other's answers |
+| Parallel | Every AI gets the same mission |
+| Gate | A security review before the work is accepted |
+
+- **Workspace**: pick your project folder. Consoles start there and the panel shows its real git status.
+- **Command bar**: type `@` to message one AI, a team or everyone.
+- **Autosave**: the canvas is restored at the next start, and no AI restarts by itself.
+
+Agent Canvas contains **no AI** and gives no free access to any: it drives the tools already installed on your PC, with **your** accounts and quotas.
+
+## Install (Windows)
+
+1. Download `Agent-Canvas-Setup-x.y.z.exe` from the [latest release](https://github.com/Triplex78654/agent-canvas/releases/latest).
+2. Run it. The app is not code-signed, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**.
+3. On first launch, the **Mes IA** (My AIs) screen shows which AIs are installed and how to add the others.
+
+Updates are downloaded inside the app.
+
+### Install at least one AI
+
+| AI | Command | Account |
 |---|---|---|
-| Claude Code | `npm install -g @anthropic-ai/claude-code` | Abonnement Claude Pro/Max ou clé API |
-| Gemini CLI | `npm install -g @google/gemini-cli` | Compte Google (quota gratuit) |
-| Codex | `npm install -g @openai/codex` | Abonnement ChatGPT ou clé API |
-| Ollama (100 % local, gratuit) | **Automatique** : s'installe tout seul la première fois que tu lances une console Ollama ou DeepSeek (sinon `winget install Ollama.Ollama`) | Aucun (tourne sur ton PC) |
+| Claude Code | `npm install -g @anthropic-ai/claude-code` | Paid Claude plan or API key |
+| Codex | `npm install -g @openai/codex` | ChatGPT plan or API key |
+| Gemini CLI | `npm install -g @google/gemini-cli` | Google API key |
+| Ollama (local, free) | Installed automatically the first time you start an Ollama console | None |
 
-Les commandes `npm` demandent [Node.js](https://nodejs.org) (version LTS). Après l'installation, ouvre une console dans Agent Canvas, lance l'IA une première fois et connecte-toi.
+The `npm` commands need [Node.js](https://nodejs.org) LTS.
 
-## Bien démarrer
+## First mission
 
-1. Clique sur **Workspace** et choisis le dossier de ton projet.
-2. Crée 2 consoles (**New console**), choisis une IA pour chacune, puis sélectionne-les et clique sur **Group**.
-3. Dans l'orchestrateur, choisis un mode (par exemple **Relais IA**), écris ta mission et lance-la.
-4. La première fois dans un nouveau dossier, certaines IA demandent « Do you trust this folder? » : réponds dans la console, la mission part ensuite toute seule (badge **Action requise**).
+1. Click **Workspace** and choose your project folder.
+2. Create two consoles (**New console**), choose an AI for each, select both and click **Group**.
+3. In the orchestrator, choose a mode, write your mission and start it.
+4. In a new folder, some AIs first ask whether you trust it. Answer in the console and the mission continues.
 
-## Sécurité : à lire
+## Read this before using it
 
-- Les IA peuvent **lire, modifier et supprimer des fichiers** et lancer des commandes dans le dossier où elles tournent. Certaines (mode « auto ») le font sans demander.
-- Mets ton projet sous **git** pour pouvoir annuler ce qu'une IA a cassé, et ne lance jamais d'IA dans un dossier contenant des mots de passe ou des clés.
-- En équipe, une IA transmet sa réponse à la suivante : une erreur peut se propager. Relis avant de valider.
-- Les missions, relais et messages `@all` ne sont envoyés **qu'aux IA**, jamais à une console « System Shell » (PowerShell exécuterait le texte comme des commandes). Si une IA se ferme dans sa console, la mission suivante la relance au lieu d'être tapée dans le terminal.
-- Les jauges de tokens sont une **estimation**, pas ta consommation réelle.
+- AIs can **read, change and delete files** and run commands in their folder. Some do it without asking in their automatic mode.
+- Keep your project under **git**, and never start an AI in a folder that holds passwords or keys.
+- In a team, one AI's mistake can be passed to the next. Review the result before accepting it.
+- Missions, relays and `@all` messages are sent **only to AIs**, never to a plain shell console, which would run the text as commands.
+- Token gauges are **estimates**, not your real usage.
 
-## Signaler un problème
+## Reuse the terminal reader
 
-Bouton **Support** dans l'app : il ouvre un [ticket GitHub](https://github.com/Triplex78654/agent-canvas/issues) pré-rempli avec un diagnostic (sans aucune clé ni donnée personnelle).
+[`agent-terminal-text`](packages/agent-terminal-text) is the part that turns raw terminal output into a clean answer and detects blocked, working or failed CLIs. It has no dependency and can be used in other projects.
 
-## Développement
+## Development
 
 ```bash
 npm install
-npm run dev          # Vite + Electron en mode développement
-npm run build        # vérification TypeScript + build de l'interface
-npm test             # tests automatiques (Vitest)
-npm run dist:win     # crée l'installateur dans release/
+npm run dev        # Vite + Electron
+npm run build      # type check + interface build
+npm test           # unit tests
+npm run dist:win   # Windows installer in release/
 ```
 
-### Publier une nouvelle version
+Built with Electron, React, TypeScript, Vite, Tailwind, React Flow, xterm.js and node-pty. Bugs and ideas: [open an issue](https://github.com/Triplex78654/agent-canvas/issues).
 
-1. **Une seule fois** : double-clique sur `connexion-github.bat` (installe GitHub CLI si besoin et connecte ce PC à ton compte GitHub).
-2. **À chaque version** : double-clique sur `publier.bat`. Il récupère les dernières modifications de GitHub, lance les tests (et s'arrête si l'un échoue), augmente le numéro de version et envoie le code sur GitHub. Dès qu'une version sans release arrive sur `main`, **GitHub Actions** (`.github/workflows/release.yml`) refait les tests, fabrique l'installateur sur une machine propre et met la release en ligne (avec `latest.yml`). Suivi : onglet *Actions* du dépôt.
-3. Les utilisateurs reçoivent la nouvelle version tout seuls (vérification au démarrage, toutes les 6 h, ou via le bouton **Mises à jour** de l'app).
-
-Chaque push est vérifié automatiquement (TypeScript, build, tests) par `.github/workflows/ci.yml`.
-
-Organisation du code : `src/App.tsx` (canvas), `src/hooks/` (actions d'équipe, sauvegarde auto), `src/lib/` (fonctions pures testées : texte des terminaux, mise en page, sauvegarde, quotas), `src/components/`, `electron/` (fenêtre, terminaux, mises à jour), `tests/`.
-
-Stack : Electron, React, TypeScript, Vite, Tailwind, React Flow (`@xyflow/react`), xterm.js, node-pty.
-
-## Licence
+## License
 
 [MIT](LICENSE)

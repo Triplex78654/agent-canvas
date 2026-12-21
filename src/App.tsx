@@ -69,6 +69,7 @@ import { useTeamActions } from './hooks/useTeamActions';
 import { computeQuotaSummary } from './lib/quota';
 import { QuotaWidget } from './components/QuotaWidget';
 import { AppUpdateButton } from './components/AppUpdateButton';
+import { ThemeToggle } from './components/ThemeToggle';
 import { CanvasZoomControls } from './components/CanvasZoomControls';
 import { BUILTIN_PRESETS, DEFAULT_MEMORY_NOTES } from './data/builtinPresets';
 import { STARTER_MISSION, pickStarterAgents } from './lib/starterTeam';
@@ -2342,6 +2343,8 @@ export default function App() {
               Ctrl+Shift+F
             </kbd>
           </button>
+
+          <ThemeToggle />
 
           {/* Audio Chimes Toggle */}
           <button
