@@ -320,6 +320,11 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           // burst of input as a paste, and an Enter inside that burst becomes a newline instead of "send".
           window.agentCanvasAPI.writePty(id, singleLinePrompt);
           await sleep(Math.min(1500, 250 + Math.ceil(singleLinePrompt.length / 4)));
+          // Checked again before Enter: the CLI may have closed while the text was being typed.
+          if (selectedCmdRef.current !== 'shell' && (await window.agentCanvasAPI.getPtyState?.(id))?.atShellPrompt) {
+            window.agentCanvasAPI.writePty(id, '\x03');
+            throw new Error("l'IA s'est fermée pendant l'envoi : la mission a été annulée.");
+          }
           window.agentCanvasAPI.writePty(id, '\r');
           sentAtRef.current = Date.now();
         } catch (err) {

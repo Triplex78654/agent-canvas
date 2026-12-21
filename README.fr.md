@@ -11,7 +11,7 @@ Un canvas infini pour piloter **plusieurs IA en ligne de commande en même temps
   - **Débat**, **Parallèle**, **Gate & audit de sécurité**.
 - **Workspace** : choisis le dossier de ton projet ; les consoles s'y lancent et le panneau affiche le vrai statut git.
 - **Barre de commande** : tape `@` pour envoyer un prompt à une IA, une équipe ou tout le monde.
-- **Deux thèmes** : verre (par défaut) ou classique, bouton en haut à droite.
+- **Deux thèmes** : verre noir et blanc (par défaut) ou classique, bouton en haut à droite.
 - Tout est sauvegardé automatiquement ; au redémarrage, aucune IA ne se relance toute seule.
 
 > Agent Canvas ne contient **aucune IA** et ne donne aucun accès gratuit : il pilote les outils déjà installés sur ton PC, avec **tes** comptes et **tes** quotas.

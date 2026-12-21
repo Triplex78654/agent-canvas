@@ -1,10 +1,10 @@
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
-const { execFile } = require('child_process');
 const path = require('path');
 const os = require('os');
 const { fileURLToPath } = require('url');
 const fs = require('fs');
 const { PtyManager, detectInstalledClis } = require('./ptyManager.cjs');
+const { runGitSafely } = require('./gitStatus.cjs');
 
 // Test modes (they click in the interface and start a console by themselves) only exist in development:
 // the installed app ignores these flags.
@@ -414,14 +414,6 @@ ipcMain.handle('storage:save', (event, state) => {
   return savePersistedState(state);
 });
 
-function runGit(cwd, args) {
-  return new Promise((resolve) => {
-    execFile('git', args, { cwd, windowsHide: true, timeout: 8000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout) => {
-      resolve(err ? null : String(stdout));
-    });
-  });
-}
-
 function mapPorcelainStatus(code) {
   if (code.includes('?') || code.includes('A')) return 'added';
   if (code.includes('D')) return 'deleted';
@@ -438,7 +430,7 @@ ipcMain.handle('git:status', async (event, projectPath) => {
   } catch {
     return { ok: false, error: "Ce dossier n'existe pas." };
   }
-  const status = await runGit(projectPath, ['status', '--porcelain', '-b', '--untracked-files=normal']);
+  const status = await runGitSafely(projectPath, ['status', '--porcelain', '-b', '--untracked-files=normal']);
   if (status === null) {
     return { ok: false, error: "Pas un dépôt git (ou git n'est pas installé). Lance « git init » dans ce dossier." };
   }
@@ -454,7 +446,7 @@ ipcMain.handle('git:status', async (event, projectPath) => {
     const name = line.slice(3).replace(/^"|"$/g, '');
     files.push({ name, status: mapPorcelainStatus(code) });
   }
-  const lastCommit = await runGit(projectPath, ['log', '-1', '--pretty=%s']);
+  const lastCommit = await runGitSafely(projectPath, ['log', '-1', '--pretty=%s']);
   return {
     ok: true,
     branchName,

@@ -1,21 +1,21 @@
-/* "Glass" theme: frosted panels over a soft colour wallpaper. Switched by <html data-theme="glass">.
+/* "Glass" theme: frosted panels over a black and white wallpaper. Switched by <html data-theme="glass">.
    It restyles the existing colour classes, so components keep a single markup for both themes.
    Terminals stay opaque on purpose: text has to remain readable. */
 [data-theme='glass'] {
-  --glass-panel: rgba(30, 32, 52, 0.52);
+  --glass-panel: rgba(28, 28, 31, 0.55);
   --glass-raised: rgba(255, 255, 255, 0.07);
-  --glass-well: rgba(8, 10, 24, 0.34);
+  --glass-well: rgba(0, 0, 0, 0.36);
   --glass-line: rgba(255, 255, 255, 0.16);
   --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
 }
 
 [data-theme='glass'] #root > div {
   background:
-    radial-gradient(52vw 60vh at 8% 4%, #3a6df0 0%, transparent 70%),
-    radial-gradient(46vw 58vh at 92% 8%, #a24be0 0%, transparent 70%),
-    radial-gradient(54vw 60vh at 84% 100%, #e0603f 0%, transparent 68%),
-    radial-gradient(50vw 58vh at 14% 100%, #0f9a9a 0%, transparent 70%),
-    #171a38;
+    radial-gradient(48vw 56vh at 10% 2%, #8d8d92 0%, transparent 70%),
+    radial-gradient(42vw 54vh at 94% 12%, #5c5c61 0%, transparent 70%),
+    radial-gradient(56vw 52vh at 78% 104%, #77777c 0%, transparent 68%),
+    radial-gradient(40vw 50vh at 6% 104%, #3f3f44 0%, transparent 70%),
+    #0b0b0d;
 }
 [data-theme='glass'] .react-flow,
 [data-theme='glass'] .react-flow__background {
@@ -28,9 +28,9 @@
 /* Panels, cards and pills */
 [data-theme='glass'] #root > div :is([class^='bg-[#1c1a22]'], [class*=' bg-[#1c1a22]']) {
   background-color: var(--glass-panel);
-  -webkit-backdrop-filter: blur(26px) saturate(170%);
-  backdrop-filter: blur(26px) saturate(170%);
-  box-shadow: var(--glass-shine), 0 18px 44px -12px rgba(4, 6, 24, 0.55);
+  -webkit-backdrop-filter: blur(26px) saturate(120%);
+  backdrop-filter: blur(26px) saturate(120%);
+  box-shadow: var(--glass-shine), 0 18px 44px -12px rgba(0, 0, 0, 0.6);
 }
 /* A panel inside a panel is not blurred twice (cheaper, and it keeps the glass clear). */
 [data-theme='glass'] #root > div :is([class^='bg-[#1c1a22]'], [class*=' bg-[#1c1a22]'])
@@ -57,18 +57,18 @@
 
 /* Full-screen dialogs: lighter veil, denser glass so long texts stay readable */
 [data-theme='glass'] [class*='bg-black/7'] {
-  background-color: rgba(8, 10, 28, 0.42);
+  background-color: rgba(0, 0, 0, 0.5);
 }
 [data-theme='glass'] #root [class*='bg-black/7'] :is([class^='bg-[#1c1a22]'], [class*=' bg-[#1c1a22]']) {
-  background-color: rgba(28, 30, 52, 0.84);
+  background-color: rgba(26, 26, 29, 0.88);
 }
 
 /* Secondary texts are lifted to keep their contrast on a brighter background */
-[data-theme='glass'] .text-zinc-400 { color: #d3d5e2; }
-[data-theme='glass'] .text-zinc-500 { color: #b9bccd; }
+[data-theme='glass'] .text-zinc-400 { color: #d6d6da; }
+[data-theme='glass'] .text-zinc-500 { color: #b8b8be; }
 
 [data-theme='glass'] .xterm-viewport,
-[data-theme='glass'] .xterm { background-color: #12131f !important; }
+[data-theme='glass'] .xterm { background-color: #0e0e10 !important; }
 [data-theme='glass'] .react-flow__minimap {
   background-color: var(--glass-panel) !important;
   border-color: var(--glass-line) !important;
@@ -76,9 +76,9 @@
 
 @media (prefers-reduced-transparency: reduce) {
   [data-theme='glass'] {
-    --glass-panel: #23253c;
-    --glass-raised: #2d3049;
-    --glass-well: #171929;
+    --glass-panel: #242427;
+    --glass-raised: #323236;
+    --glass-well: #131315;
   }
 }
 
@@ -87,5 +87,147 @@
   backdrop-filter: blur(30px);
   overflow: hidden;
 }
-[data-theme='glass'] .react-flow__minimap-mask { fill: rgba(8, 10, 24, 0.45); }
-[data-theme='glass'] .text-\[\#ff6a3d\] { color: #ff9470; }
+[data-theme='glass'] .react-flow__minimap-mask { fill: rgba(0, 0, 0, 0.45); }
+
+/* Black and white: the orange accent becomes white, decorative colours become greys.
+   Green, orange and red stay on the status dots only, because they carry information. */
+[data-theme='glass'] {
+  --color-emerald-100: #f7f7f8;
+  --color-emerald-200: #ececee;
+  --color-emerald-300: #dedee1;
+  --color-emerald-400: #cbcbd0;
+  --color-emerald-500: #a9a9af;
+  --color-emerald-600: #6d6d73;
+  --color-emerald-700: #4c4c52;
+  --color-amber-100: #f7f7f8;
+  --color-amber-200: #ececee;
+  --color-amber-300: #dedee1;
+  --color-amber-400: #cbcbd0;
+  --color-amber-500: #a9a9af;
+  --color-amber-600: #6d6d73;
+  --color-amber-700: #4c4c52;
+  --color-sky-100: #f7f7f8;
+  --color-sky-200: #ececee;
+  --color-sky-300: #dedee1;
+  --color-sky-400: #cbcbd0;
+  --color-sky-500: #a9a9af;
+  --color-sky-600: #6d6d73;
+  --color-sky-700: #4c4c52;
+  --color-violet-100: #f7f7f8;
+  --color-violet-200: #ececee;
+  --color-violet-300: #dedee1;
+  --color-violet-400: #cbcbd0;
+  --color-violet-500: #a9a9af;
+  --color-violet-600: #6d6d73;
+  --color-violet-700: #4c4c52;
+  --color-purple-100: #f7f7f8;
+  --color-purple-200: #ececee;
+  --color-purple-300: #dedee1;
+  --color-purple-400: #cbcbd0;
+  --color-purple-500: #a9a9af;
+  --color-purple-600: #6d6d73;
+  --color-purple-700: #4c4c52;
+  --color-teal-100: #f7f7f8;
+  --color-teal-200: #ececee;
+  --color-teal-300: #dedee1;
+  --color-teal-400: #cbcbd0;
+  --color-teal-500: #a9a9af;
+  --color-teal-600: #6d6d73;
+  --color-teal-700: #4c4c52;
+  --color-cyan-100: #f7f7f8;
+  --color-cyan-200: #ececee;
+  --color-cyan-300: #dedee1;
+  --color-cyan-400: #cbcbd0;
+  --color-cyan-500: #a9a9af;
+  --color-cyan-600: #6d6d73;
+  --color-cyan-700: #4c4c52;
+  --color-indigo-100: #f7f7f8;
+  --color-indigo-200: #ececee;
+  --color-indigo-300: #dedee1;
+  --color-indigo-400: #cbcbd0;
+  --color-indigo-500: #a9a9af;
+  --color-indigo-600: #6d6d73;
+  --color-indigo-700: #4c4c52;
+  --color-blue-100: #f7f7f8;
+  --color-blue-200: #ececee;
+  --color-blue-300: #dedee1;
+  --color-blue-400: #cbcbd0;
+  --color-blue-500: #a9a9af;
+  --color-blue-600: #6d6d73;
+  --color-blue-700: #4c4c52;
+  --color-pink-100: #f7f7f8;
+  --color-pink-200: #ececee;
+  --color-pink-300: #dedee1;
+  --color-pink-400: #cbcbd0;
+  --color-pink-500: #a9a9af;
+  --color-pink-600: #6d6d73;
+  --color-pink-700: #4c4c52;
+  --color-lime-100: #f7f7f8;
+  --color-lime-200: #ececee;
+  --color-lime-300: #dedee1;
+  --color-lime-400: #cbcbd0;
+  --color-lime-500: #a9a9af;
+  --color-lime-600: #6d6d73;
+  --color-lime-700: #4c4c52;
+  --color-orange-100: #f7f7f8;
+  --color-orange-200: #ececee;
+  --color-orange-300: #dedee1;
+  --color-orange-400: #cbcbd0;
+  --color-orange-500: #a9a9af;
+  --color-orange-600: #6d6d73;
+  --color-orange-700: #4c4c52;
+  --color-fuchsia-100: #f7f7f8;
+  --color-fuchsia-200: #ececee;
+  --color-fuchsia-300: #dedee1;
+  --color-fuchsia-400: #cbcbd0;
+  --color-fuchsia-500: #a9a9af;
+  --color-fuchsia-600: #6d6d73;
+  --color-fuchsia-700: #4c4c52;
+  --color-rose-100: #f7f7f8;
+  --color-rose-200: #ececee;
+  --color-rose-300: #dedee1;
+  --color-rose-400: #cbcbd0;
+  --color-rose-500: #a9a9af;
+  --color-rose-600: #6d6d73;
+  --color-rose-700: #4c4c52;
+  --color-yellow-100: #f7f7f8;
+  --color-yellow-200: #ececee;
+  --color-yellow-300: #dedee1;
+  --color-yellow-400: #cbcbd0;
+  --color-yellow-500: #a9a9af;
+  --color-yellow-600: #6d6d73;
+  --color-yellow-700: #4c4c52;
+}
+[data-theme='glass'] :is([class*='text-[#ff6a3d]'], [class*='text-[#ff7b52]']) { color: #ffffff; }
+[data-theme='glass'] :is([class^='bg-[#ff6a3d]'], [class*=' bg-[#ff6a3d]']) {
+  background-color: #f4f4f5;
+  color: #0b0b0d;
+  box-shadow: none;
+}
+[data-theme='glass'] :is([class^='bg-[#ff6a3d]'], [class*=' bg-[#ff6a3d]']) :is(svg, span):not([class*='text-']) { color: inherit; }
+[data-theme='glass'] :is([class^='bg-[#ff6a3d]/'], [class*=' bg-[#ff6a3d]/']) {
+  background-color: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+}
+[data-theme='glass'] button:is([class*='hover:bg-[#ff']):hover {
+  background-color: #ffffff !important;
+  color: #0b0b0d !important;
+}
+[data-theme='glass'] [class*='border-[#ff6a3d]'] { border-color: rgba(255, 255, 255, 0.55); }
+[data-theme='glass'] :is([class*='shadow-[0_0_12px_#ff6a3d]'], .shadow-accent-glow) { box-shadow: 0 0 14px rgba(255, 255, 255, 0.45); }
+[data-theme='glass'] [class*='bg-gradient-to'] { background-image: none; background-color: rgba(255, 255, 255, 0.14); }
+[data-theme='glass'] input[type='checkbox'] { accent-color: #ffffff; }
+[data-theme='glass'] .react-flow__edges path { stroke: #ffffff; }
+[data-theme='glass'] .react-flow__minimap-node { fill: rgba(255, 255, 255, 0.55) !important; }
+[data-theme='glass'] .react-flow__selection {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.65) !important;
+}
+[data-theme='glass'] .react-flow__controls-button { background: #1a1a1c !important; border-color: #38383c !important; }
+[data-theme='glass'] .react-flow__controls-button:hover { fill: #ffffff !important; }
+[data-theme='glass'] { color-scheme: dark; }
+[data-theme='glass'] .react-flow__handle {
+  background: #f4f4f5 !important;
+  border-color: #0b0b0d !important;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.4) !important;
+}

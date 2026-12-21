@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
-const { PtyManager, resolveWorkingDirectory, looksLikeShellPrompt, buildSmartStartupCommand, isBinaryOnPath } = require('../electron/ptyManager.cjs');
+const { PtyManager, resolveWorkingDirectory, looksLikeShellPrompt, buildSmartStartupCommand, isBinaryOnPath, withExitMarker } = require('../electron/ptyManager.cjs');
 
 /** Minimal stand-in for node-pty: lets a test push output and see writes/resizes. */
 function makeFakePty() {
@@ -69,6 +69,23 @@ describe('PtyManager', () => {
     expect(mgr.sessions.has('c1')).toBe(true);
     current.emitData('ok');
     expect(dataEvents()).toEqual([{ id: 'c1', data: 'ok' }]);
+  });
+
+  it('knows the AI has exited even behind a customised shell prompt', () => {
+    mgr.spawnSession('c1', { commandType: 'claude' });
+    vi.advanceTimersByTime(400);
+    const typed = fake.procs[0].writes[0];
+    fake.procs[0].emitData(typed); // the shell echoes the command: not an exit
+    vi.advanceTimersByTime(2000);
+    expect(mgr.getSessionState('c1').atShellPrompt).toBe(false);
+    fake.procs[0].emitData('\r\n[Agent Canvas] Retour au terminal\r\n~/projet main ❯ ');
+    expect(mgr.getSessionState('c1').atShellPrompt).toBe(true);
+    // The next mission relaunches the AI instead of typing into the shell.
+    expect(mgr.spawnSession('c1', { commandType: 'claude' }).reused).toBeUndefined();
+  });
+
+  it('never prints the exit marker as such in the typed command', () => {
+    for (const win of [true, false]) expect(withExitMarker('claude', win)).not.toContain('Retour au terminal');
   });
 
   it('buffers output while paused and flushes it on resume', () => {

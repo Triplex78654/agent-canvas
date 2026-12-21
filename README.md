@@ -27,6 +27,7 @@ An infinite canvas to run **several command-line AIs at the same time** (Claude 
 
 - **Workspace**: pick your project folder. Consoles start there and the panel shows its real git status.
 - **Command bar**: type `@` to message one AI, a team or everyone.
+- **Two themes**: black and white glass (default) or classic.
 - **Autosave**: the canvas is restored at the next start, and no AI restarts by itself.
 
 Agent Canvas contains **no AI** and gives no free access to any: it drives the tools already installed on your PC, with **your** accounts and quotas.

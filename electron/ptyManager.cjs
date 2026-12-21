@@ -180,6 +180,19 @@ function buildOllamaInstallCommand(runCmd, isWin, platform) {
   );
 }
 
+/**
+ * Printed by the shell as soon as the AI CLI ends. Recognising the shell prompt alone is not enough: with a
+ * customised prompt (Oh My Posh, Starship…) an exited CLI went unnoticed and the next mission would have been
+ * run as system commands. Assembled at run time, so the echo of the typed command never matches.
+ */
+const CLI_EXITED_RE = /\[Agent Canvas\] Retour au terminal/;
+
+function withExitMarker(command, isWin) {
+  return isWin
+    ? `try { ${command} } finally { [Console]::WriteLine("[Agent Canvas] Retour " + "au terminal") }`
+    : `${command}; printf "\\n[Agent Canvas] Retour %s\\n" "au terminal"`;
+}
+
 /** Whether an executable is reachable through the given PATH (used to know if an install is about to run). */
 function isBinaryOnPath(binary, pathValue) {
   if (!binary) return false;
@@ -217,6 +230,10 @@ function buildSmartStartupCommand(commandType, customCommand) {
   }
 
   return `if command -v ${spec.binary} >/dev/null 2>&1; then ${spec.cmd}; else printf "\\033[33m● ${spec.title}\\033[0m\\n  Outil '${spec.binary}' non détecté. Installation : \\033[36m${spec.installHint}\\033[0m\\n"; fi`;
+}
+
+function noteCliExit(session) {
+  if (!session.cliExited && CLI_EXITED_RE.test(stripAnsi(session.historyBuffer.slice(-4096)))) session.cliExited = true;
 }
 
 class PtyManager {
@@ -327,6 +344,7 @@ class PtyManager {
         ptyProcess.onData((data) => {
           if (this.sessions.get(id) !== session) return;
           session.historyBuffer = (session.historyBuffer + data).slice(-MAX_HISTORY_BUFFER);
+          noteCliExit(session);
           if (session.installing && INSTALL_FINISHED_RE.test(stripAnsi(session.historyBuffer.slice(-4096)))) {
             session.installing = false;
           }
@@ -355,7 +373,8 @@ class PtyManager {
               const lineEnding = os.platform() === 'win32' ? '\r\n' : '\n';
               session.startupSentAt = Date.now();
               session.statusBuffer = '';
-              ptyProcess.write(`${startupCmd}${lineEnding}`);
+              const line = commandType === 'shell' ? startupCmd : withExitMarker(startupCmd, os.platform() === 'win32');
+              ptyProcess.write(`${line}${lineEnding}`);
             }
           }, 350);
         }
@@ -413,6 +432,7 @@ class PtyManager {
       const normalized = raw.replace(/\r?\n/g, '\r\n');
       const formatted = isError ? `\x1b[38;2;239;68;68m${normalized}\x1b[0m` : normalized;
       session.historyBuffer = (session.historyBuffer + formatted).slice(-MAX_HISTORY_BUFFER);
+      noteCliExit(session);
       if (session.installing && INSTALL_FINISHED_RE.test(stripAnsi(session.historyBuffer.slice(-4096)))) {
         session.installing = false;
       }
@@ -448,7 +468,7 @@ class PtyManager {
         if (this.sessions.get(id) === session) {
           session.startupSentAt = Date.now();
           session.statusBuffer = '';
-          this.writeToSession(id, `${startupCmd}\r`);
+          this.writeToSession(id, `${commandType === 'shell' ? startupCmd : withExitMarker(startupCmd, isWin)}\r`);
         }
       }, 300);
     }
@@ -488,6 +508,7 @@ class PtyManager {
   isAtShellPrompt(id) {
     const session = this.sessions.get(id);
     if (!session || session.commandType === 'shell' || !session.startupSentAt) return false;
+    if (session.cliExited) return true;
     // Grace period: right after launch the shell still redraws its own prompt while echoing the command.
     if (Date.now() - session.startupSentAt < 1500) return false;
     return looksLikeShellPrompt(lastNonEmptyLine(session.statusBuffer || ''));
@@ -646,6 +667,7 @@ module.exports = {
   detectInstalledClis,
   resolveWorkingDirectory,
   buildSmartStartupCommand,
+  withExitMarker,
   looksLikeShellPrompt,
   isBinaryOnPath,
 };
