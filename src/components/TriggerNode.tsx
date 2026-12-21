@@ -1,3 +1,4 @@
+import { s, t } from '../i18n';
 import React, { useState, useEffect } from 'react';
 import { Handle, NodeProps, NodeResizer, Position } from '@xyflow/react';
 import {
@@ -16,7 +17,7 @@ import { playCanvasSound } from '../services/teamCollabBus';
 
 export type TriggerMode = 'interval' | 'manual' | 'file-watch';
 
-export const DEFAULT_TRIGGER_PROMPT = 'Vérifie les tests, le typage TypeScript et le statut git.';
+export const DEFAULT_TRIGGER_PROMPT = t('Vérifie les tests, le typage TypeScript et le statut git.');
 
 export interface TriggerNodeData extends Record<string, unknown> {
   label: string;
@@ -143,7 +144,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           </div>
           <div>
             <h4 className="font-bold text-xs text-zinc-100 flex items-center gap-1.5">
-              <span>{trigger.label || 'Trigger / Planificateur'}</span>
+              <span>{trigger.label || t('Trigger / Planificateur')}</span>
             </h4>
           </div>
         </div>
@@ -152,7 +153,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <button
             onClick={() => trigger.onClose?.(id)}
             className="p-1 rounded text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-            title="Supprimer ce trigger"
+            title={t('Supprimer ce trigger')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -168,12 +169,12 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             }`}
           />
           <span className="font-mono text-[11px]">
-            {trigger.active ? 'Actif' : 'En pause'}
+            {trigger.active ? t('Actif') : t('En pause')}
           </span>
         </span>
 
         <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#121017] border border-[#2d2a37] text-zinc-400">
-          {fireCount} exécution{fireCount > 1 ? 's' : ''}
+          {fireCount} {t('exécution')}{s(fireCount)}
         </span>
       </div>
 
@@ -182,7 +183,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
         <div className="flex items-center justify-between p-3 rounded-2xl bg-[#14121a] border border-[#24212e]">
           <div>
             <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider block">
-              Prochain cycle dans
+              {t('Prochain cycle dans')}
             </span>
             <span className="text-xl font-mono font-bold text-amber-300">
               {timeFormatted}
@@ -205,7 +206,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             ) : (
               <>
                 <Play className="w-3.5 h-3.5" />
-                <span>Activer</span>
+                <span>{t('Activer')}</span>
               </>
             )}
           </button>
@@ -213,7 +214,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
 
         {/* Message sent to the running AIs of the plugged team at every cycle */}
         <label className="block">
-          <span className="text-zinc-500 text-[9px] font-mono uppercase tracking-wider">Message envoyé à chaque cycle</span>
+          <span className="text-zinc-500 text-[9px] font-mono uppercase tracking-wider">{t('Message envoyé à chaque cycle')}</span>
           <textarea
             value={trigger.triggerPrompt ?? DEFAULT_TRIGGER_PROMPT}
             onChange={(e) => trigger.onUpdateTrigger?.(id, { triggerPrompt: e.target.value.slice(0, 2000) })}
@@ -221,12 +222,12 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             className="nodrag nowheel mt-1 w-full resize-none rounded-xl bg-[#14121a] border border-[#2d2a37] px-2.5 py-1.5 text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-amber-500/50 select-text"
             placeholder={DEFAULT_TRIGGER_PROMPT}
           />
-          <span className="text-[9px] text-zinc-600">Branche le câble du pipeline sur l'équipe visée.</span>
+          <span className="text-[9px] text-zinc-600">{t('Branche le câble du pipeline sur l\'équipe visée.')}</span>
         </label>
 
         {/* Interval Selection Chips */}
         <div className="flex items-center justify-between gap-1 text-[10px] font-mono">
-          <span className="text-zinc-500 text-[9px] uppercase tracking-wider">Intervalle:</span>
+          <span className="text-zinc-500 text-[9px] uppercase tracking-wider">{t('Intervalle:')}</span>
           {[1, 5, 15, 30].map((mins) => (
             <button
               key={mins}
@@ -249,7 +250,7 @@ export const TriggerNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-bold transition-all cursor-pointer"
         >
           <Zap className="w-3.5 h-3.5 fill-current" />
-          <span>Déclencher immédiatement</span>
+          <span>{t('Déclencher immédiatement')}</span>
         </button>
       </div>
     </div>

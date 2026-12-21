@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { AgentCommandType, DetectedCli } from '../types';
 
 /**
@@ -19,7 +20,7 @@ export const STARTER_PRIORITY: AgentCommandType[] = [
 
 /** The example mission prefilled in the first team's orchestrator (relay mode). */
 export const STARTER_MISSION =
-  "Propose un plan en 5 étapes maximum pour une petite appli de liste de courses. L'IA suivante relit le plan et l'améliore.";
+  t('Propose un plan en 5 étapes maximum pour une petite appli de liste de courses. L\'IA suivante relit le plan et l\'améliore.');
 
 /** Up to `max` installed AIs for the starter team, best first. Pure (tested). */
 export function pickStarterAgents(detected: DetectedCli[], max = 2): AgentCommandType[] {

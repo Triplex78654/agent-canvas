@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
@@ -100,9 +101,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
               <Rocket className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-zinc-100">Bienvenue dans Agent Canvas</h2>
+              <h2 className="text-base font-bold text-zinc-100">{t('Bienvenue dans Agent Canvas')}</h2>
               <p className="text-xs text-zinc-400">
-                Trois choses à savoir avant de lancer tes premières IA.
+                {t('Trois choses à savoir avant de lancer tes premières IA.')}
               </p>
             </div>
           </div>
@@ -114,7 +115,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
                 <Cpu className="w-4 h-4 text-[#ff6a3d]" />
-                1. Tes IA installées
+                {t('1. Tes IA installées')}
               </h3>
               {isDesktop && (
                 <button
@@ -123,24 +124,23 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                   className="flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg border border-[#2d2a37] text-zinc-300 hover:text-white hover:border-zinc-500"
                 >
                   <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-                  Re-vérifier
+                  {t('Re-vérifier')}
                 </button>
               )}
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Agent Canvas ne contient aucune IA : il pilote les outils en ligne de commande déjà installés sur ton PC.
-              Installe au moins une IA, connecte-toi une fois dans son terminal, puis clique sur « Re-vérifier ».
+              {t('Agent Canvas ne contient aucune IA : il pilote les outils en ligne de commande déjà installés sur ton PC. Installe au moins une IA, connecte-toi une fois dans son terminal, puis clique sur « Re-vérifier ».')}
             </p>
             {!isDesktop ? (
-              <p className="text-xs text-amber-300">La détection n'est disponible que dans l'app de bureau.</p>
+              <p className="text-xs text-amber-300">{t('La détection n\'est disponible que dans l\'app de bureau.')}</p>
             ) : clis === null ? (
-              <p className="text-xs text-zinc-500">Recherche des IA installées…</p>
+              <p className="text-xs text-zinc-500">{t('Recherche des IA installées…')}</p>
             ) : (
               <>
                 <p className={`text-xs font-medium ${installedCount > 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
                   {installedCount > 0
-                    ? `${installedCount} IA détectée(s) sur ce PC.`
-                    : 'Aucune IA détectée pour l’instant : installe-en une ci-dessous.'}
+                    ? t('{0} IA détectée(s) sur ce PC.', installedCount)
+                    : t('Aucune IA détectée pour l’instant : installe-en une ci-dessous.')}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {sorted.map((cli) => (
@@ -158,7 +158,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                           <div className="text-xs text-zinc-200 truncate">{cli.title}</div>
                           {!cli.installed && cli.autoInstall && (
                             <div className="text-[10px] text-emerald-400/90 truncate">
-                              S'installe tout seul au 1er lancement
+                              {t('S\'installe tout seul au 1er lancement')}
                             </div>
                           )}
                           {!cli.installed && !cli.autoInstall && cli.installHint && (
@@ -173,7 +173,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                           type="button"
                           onClick={() => copyHint(cli.id, cli.installHint!)}
                           className="shrink-0 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
-                          title="Copier la commande d'installation"
+                          title={t('Copier la commande d\'installation')}
                         >
                           {copied === cli.id ? (
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -193,19 +193,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
           <section className="space-y-1.5 p-4 rounded-2xl bg-[#14121a] border border-[#2d2a37]">
             <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
               <Wallet className="w-4 h-4 text-amber-300" />
-              2. Ce que ça coûte
+              {t('2. Ce que ça coûte')}
             </h3>
             <ul className="text-xs text-zinc-400 space-y-1 list-disc pl-5 leading-relaxed">
               <li>
-                Chaque IA utilise <strong className="text-zinc-200">ton propre compte</strong> (abonnement Claude, ChatGPT,
-                Google…) et consomme ses quotas. Agent Canvas ne fournit aucun accès gratuit.
+                {t('Chaque IA utilise')} <strong className="text-zinc-200">{t('ton propre compte')}</strong> {t('(abonnement Claude, ChatGPT, Google…) et consomme ses quotas. Agent Canvas ne fournit aucun accès gratuit.')}
               </li>
               <li>
-                Plusieurs IA en équipe consomment plusieurs fois plus vite. Commence avec 2 agents.
-              </li>
-              <li>
-                Les jauges de tokens affichées sont une <strong className="text-zinc-200">estimation</strong>, pas ta
-                consommation réelle : vérifie tes limites sur le site de chaque fournisseur.
+                {t('Plusieurs IA en équipe consomment plusieurs fois plus vite. Commence avec 2 agents.')}
               </li>
             </ul>
           </section>
@@ -214,25 +209,21 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
           <section className="space-y-1.5 p-4 rounded-2xl bg-red-500/5 border border-red-500/25">
             <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-red-400" />
-              3. Sécurité
+              {t('3. Sécurité')}
             </h3>
             <ul className="text-xs text-zinc-400 space-y-1 list-disc pl-5 leading-relaxed">
               <li>
-                Les IA peuvent <strong className="text-zinc-200">lire, modifier et supprimer des fichiers</strong> et lancer des
-                commandes dans le dossier où elles tournent. Certaines (mode « auto ») le font sans demander.
+                {t('Les IA peuvent')} <strong className="text-zinc-200">{t('lire, modifier et supprimer des fichiers')}</strong> {t('et lancer des commandes dans le dossier où elles tournent. Certaines (mode « auto ») le font sans demander.')}
               </li>
               <li className="flex-wrap">
                 <FolderGit2 className="inline w-3.5 h-3.5 text-emerald-400 mr-1 -mt-0.5" />
-                Ajoute un panneau <strong className="text-zinc-200">Workspace</strong> pour choisir le dossier de ton projet :
-                les consoles s'y lancent. Sinon, elles démarrent dans ton dossier utilisateur.
+                {t('Ajoute un panneau')} <strong className="text-zinc-200">{t('Projet')}</strong> {t('pour choisir le dossier de ton projet : les consoles s\'y lancent. Sinon, elles démarrent dans ton dossier utilisateur.')}
               </li>
               <li>
-                Utilise <strong className="text-zinc-200">git</strong> sur ton projet pour pouvoir annuler ce qu'une IA a cassé, et
-                ne lance jamais d'IA dans un dossier contenant des mots de passe ou des clés.
+                {t('Utilise')} <strong className="text-zinc-200">git</strong> {t('sur ton projet pour pouvoir annuler ce qu\'une IA a cassé, et ne lance jamais d\'IA dans un dossier contenant des mots de passe ou des clés.')}
               </li>
               <li>
-                En mode équipe, une IA transmet sa réponse à la suivante : une erreur ou une mauvaise consigne peut se propager.
-                Relis avant de valider.
+                {t('En mode équipe, une IA transmet sa réponse à la suivante : une erreur ou une mauvaise consigne peut se propager. Relis avant de valider.')}
               </li>
             </ul>
           </section>
@@ -242,8 +233,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
           <div className="flex flex-col gap-1.5">
           {starter.length > 0 && (
             <p className="text-[11px] text-zinc-400">
-              Si ton canvas est vide, on te prépare une équipe avec{' '}
-              <strong className="text-zinc-200">{starter.join(' + ')}</strong> et une mission d'exemple.
+              {t('Si ton canvas est vide, on te prépare une équipe avec')}{' '}
+              <strong className="text-zinc-200">{starter.join(' + ')}</strong> {t('et une mission d\'exemple.')}
             </p>
           )}
           <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
@@ -253,7 +244,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
               onChange={(e) => setAccepted(e.target.checked)}
               className="accent-[#ff6a3d] w-4 h-4"
             />
-            J'ai compris les coûts et les risques.
+            {t('J\'ai compris les coûts et les risques.')}
           </label>
           </div>
           <button
@@ -262,7 +253,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
             disabled={!accepted}
             className="px-5 py-2 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
           >
-            Commencer
+            {t('Commencer')}
           </button>
         </div>
       </div>

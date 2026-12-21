@@ -4,7 +4,7 @@ Issues and pull requests are welcome in **English or French**.
 
 ## Setup
 
-You need Node.js 22 and git. The desktop app targets Windows; the interface and the tests also run on macOS and Linux.
+You need Node.js 22 and git. The app runs on Windows, macOS and Linux.
 
 ```bash
 git clone https://github.com/Triplex78654/agent-canvas
@@ -23,6 +23,7 @@ npm test
 | `src/hooks/useTeamActions.ts` | Team modes: split, relay, match, review, debate, parallel |
 | `src/services/teamCollabBus.ts` | Task splitting, relay prompts, messages between AIs |
 | `src/lib/` | Small pure functions, each with a test |
+| `src/i18n/` | Texts: `t('texte français')` in the code, English in `en.ts`. A test fails when a translation is missing |
 | `packages/agent-terminal-text/` | Reading CLI output, usable on its own |
 | `electron/` | Window, terminals, separate folders, updates |
 | `tests/desktop/` | Drives the real app from start to finish |

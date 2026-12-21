@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { Handle, NodeProps, Position } from '@xyflow/react';
 import {
@@ -41,51 +42,51 @@ interface ModeInfo {
 const MODES: ModeInfo[] = [
   {
     id: 'split',
-    label: 'Répartir',
+    label: t('Répartir'),
     icon: Layers,
-    explain: "La première IA découpe la mission, chacune fait sa part, puis la première assemble le tout.",
-    action: 'Répartir',
-    placeholder: 'Décris la mission. Pour imposer les parts, sépare-les par un point-virgule.',
+    explain: t('La première IA découpe la mission, chacune fait sa part, puis la première assemble le tout.'),
+    action: t('Répartir'),
+    placeholder: t('Décris la mission. Pour imposer les parts, sépare-les par un point-virgule.'),
   },
   {
     id: 'relay',
-    label: 'Relais',
+    label: t('Relais'),
     icon: GitBranch,
-    explain: "La première IA travaille, puis la suivante continue à partir de son résultat.",
-    action: 'Lancer le relais',
-    placeholder: 'Décris la mission à faire en plusieurs étapes.',
+    explain: t('La première IA travaille, puis la suivante continue à partir de son résultat.'),
+    action: t('Lancer le relais'),
+    placeholder: t('Décris la mission à faire en plusieurs étapes.'),
   },
   {
     id: 'match',
     label: 'Match',
     icon: Trophy,
-    explain: 'Toutes les IA font la même tâche, chacune dans son dossier. Tu compares et tu gardes la meilleure.',
-    action: 'Lancer le match',
-    placeholder: 'Décris une tâche. Chaque IA la fera de son côté.',
+    explain: t('Toutes les IA font la même tâche, chacune dans son dossier. Tu compares et tu gardes la meilleure.'),
+    action: t('Lancer le match'),
+    placeholder: t('Décris une tâche. Chaque IA la fera de son côté.'),
   },
   {
     id: 'review',
-    label: 'Relecture',
+    label: t('Relecture'),
     icon: SearchCheck,
-    explain: "La dernière IA relit le travail, lance les tests et demande des corrections s'il en faut, deux fois au maximum.",
-    action: 'Faire et relire',
-    placeholder: 'Décris ce qu’il faut coder. La dernière IA vérifiera.',
+    explain: t('La dernière IA relit le travail, lance les tests et demande des corrections s\'il en faut, deux fois au maximum.'),
+    action: t('Faire et relire'),
+    placeholder: t('Décris ce qu’il faut coder. La dernière IA vérifiera.'),
   },
   {
     id: 'debate',
-    label: 'Débat',
+    label: t('Débat'),
     icon: MessageSquare,
-    explain: 'Les IA se répondent et remettent en cause leurs propositions.',
-    action: 'Lancer le débat',
-    placeholder: 'Donne un sujet ou un choix à trancher.',
+    explain: t('Les IA se répondent et remettent en cause leurs propositions.'),
+    action: t('Lancer le débat'),
+    placeholder: t('Donne un sujet ou un choix à trancher.'),
   },
   {
     id: 'parallel',
-    label: 'Parallèle',
+    label: t('Parallèle'),
     icon: Zap,
-    explain: 'Toutes les IA reçoivent la même consigne, sans comparaison à la fin.',
-    action: 'Envoyer à toutes',
-    placeholder: 'Écris une consigne pour toute l’équipe.',
+    explain: t('Toutes les IA reçoivent la même consigne, sans comparaison à la fin.'),
+    action: t('Envoyer à toutes'),
+    placeholder: t('Écris une consigne pour toute l’équipe.'),
   },
 ];
 const MAIN_MODES = 4;
@@ -125,12 +126,12 @@ export const OrchestratorNode: React.FC<NodeProps> = ({ data, selected }) => {
     if (!mission || !orchData.onBroadcastToTeam) return;
     orchData.onBroadcastToTeam(orchData.teamId, mission, true, mode.id);
     setPrompt('');
-    setNotice('Mission envoyée');
+    setNotice(t('Mission envoyée'));
   };
 
   const relay = (fromNodeId?: string) => {
     orchData.onTriggerTeamRelay?.(orchData.teamId, fromNodeId);
-    setNotice('Réponse transmise aux autres IA');
+    setNotice(t('Réponse transmise aux autres IA'));
   };
 
   const modeButton = (m: ModeInfo) => (
@@ -162,7 +163,7 @@ export const OrchestratorNode: React.FC<NodeProps> = ({ data, selected }) => {
           <div className="min-w-0">
             <div className="text-[13px] font-semibold text-zinc-100 truncate">{orchData.teamLabel}</div>
             <div className="text-[11px] text-zinc-400">
-              {runningCount} IA démarrée{runningCount > 1 ? 's' : ''} sur {members.length}
+              {runningCount} / {members.length} {t('démarrées')}
             </div>
           </div>
         </div>
@@ -172,7 +173,7 @@ export const OrchestratorNode: React.FC<NodeProps> = ({ data, selected }) => {
               type="button"
               onClick={() => orchData.onStopTeam?.(orchData.teamId)}
               className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-zinc-800"
-              title="Arrêter toutes les IA de l'équipe"
+              title={t('Arrêter toutes les IA de l\'équipe')}
             >
               <Square className="w-3.5 h-3.5 fill-current" />
             </button>
@@ -181,7 +182,7 @@ export const OrchestratorNode: React.FC<NodeProps> = ({ data, selected }) => {
               type="button"
               onClick={() => orchData.onStartTeam?.(orchData.teamId)}
               className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-zinc-800"
-              title="Démarrer toutes les IA de l'équipe"
+              title={t('Démarrer toutes les IA de l\'équipe')}
             >
               <Play className="w-3.5 h-3.5 fill-current" />
             </button>
@@ -190,7 +191,7 @@ export const OrchestratorNode: React.FC<NodeProps> = ({ data, selected }) => {
             type="button"
             onClick={() => orchData.onCloseTeam?.(orchData.teamId)}
             className="p-1.5 rounded-lg text-zinc-300 hover:text-red-400 hover:bg-red-500/10"
-            title="Fermer l'équipe et ses consoles"
+            title={t('Fermer l\'équipe et ses consoles')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -207,26 +208,26 @@ export const OrchestratorNode: React.FC<NodeProps> = ({ data, selected }) => {
             onClick={() => setShowAdvanced(true)}
             className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-100"
           >
-            <ChevronDown className="w-3 h-3" /> Autres modes
+            <ChevronDown className="w-3 h-3" /> {t('Autres modes')}
           </button>
         )}
         <p className="text-[12px] text-zinc-400 leading-snug">{mode.explain}</p>
       </div>
 
       <div className="nodrag nowheel px-3 py-2 max-h-[150px] overflow-y-auto border-b border-[#2d2a37]">
-        {members.length === 0 && <p className="text-[12px] text-zinc-400">Aucune IA dans cette équipe.</p>}
+        {members.length === 0 && <p className="text-[12px] text-zinc-400">{t('Aucune IA dans cette équipe.')}</p>}
         {members.map((member, index) => (
           <div key={member.id} className="group flex items-center gap-2 py-1">
             <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[member.status || 'idle']}`} />
             <span className="flex-1 min-w-0 truncate text-[12px] text-zinc-100">{member.label}</span>
             {mode.id === 'review' && index === members.length - 1 && members.length > 1 && (
-              <span className="text-[11px] text-zinc-400">relit</span>
+              <span className="text-[11px] text-zinc-400">{t('relit')}</span>
             )}
             <button
               type="button"
               onClick={() => relay(member.id)}
               className="p-1 rounded text-zinc-400 hover:text-white hover:bg-zinc-800"
-              title={`Donner la réponse de ${member.label} aux autres IA`}
+              title={t('Donner la réponse de {0} aux autres IA', member.label)}
             >
               <Share2 className="w-3 h-3" />
             </button>
@@ -259,7 +260,7 @@ export const OrchestratorNode: React.FC<NodeProps> = ({ data, selected }) => {
               onClick={() => orchData.onCompareMatch?.(orchData.teamId)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#24212c] hover:bg-[#2d2a37] border border-[#2d2a37] text-[12px] text-zinc-100"
             >
-              <GitCompare className="w-3.5 h-3.5" /> Comparer
+              <GitCompare className="w-3.5 h-3.5" /> {t('Comparer')}
             </button>
           )}
         </div>
@@ -269,7 +270,7 @@ export const OrchestratorNode: React.FC<NodeProps> = ({ data, selected }) => {
         <textarea
           rows={3}
           value={prompt}
-          aria-label="Mission de l'équipe"
+          aria-label={t('Mission de l\'équipe')}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
             e.stopPropagation();
@@ -282,23 +283,23 @@ export const OrchestratorNode: React.FC<NodeProps> = ({ data, selected }) => {
           className="nodrag nowheel nopan w-full rounded-xl bg-[#14121a] border border-[#2d2a37] focus:border-[#ff6a3d] px-3 py-2 text-[13px] leading-relaxed text-zinc-100 placeholder:text-zinc-400 focus:outline-none resize-none"
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] text-zinc-400 truncate">{notice || (members.length < 2 ? 'Ajoute une deuxième IA' : '')}</span>
+          <span className="text-[11px] text-zinc-400 truncate">{notice || (members.length < 2 ? t('Ajoute une deuxième IA') : '')}</span>
           <div className="flex items-center gap-1.5 shrink-0">
             <MoreMenu
               up
               compact
-              title="Assembler ou résumer"
+              title={t('Assembler ou résumer')}
               items={[
                 {
-                  label: 'Assembler les réponses',
+                  label: t('Assembler les réponses'),
                   icon: Layers,
                   onSelect: () => {
                     orchData.onSynthesizeTeamWork?.(orchData.teamId);
-                    setNotice('Assemblage demandé');
+                    setNotice(t('Assemblage demandé'));
                   },
                 },
-                { label: 'Donner la dernière réponse', icon: Share2, onSelect: () => relay() },
-                { label: 'Créer une note', icon: MessageSquare, onSelect: () => orchData.onGenerateSummaryNote?.(orchData.teamId) },
+                { label: t('Donner la dernière réponse'), icon: Share2, onSelect: () => relay() },
+                { label: t('Créer une note'), icon: MessageSquare, onSelect: () => orchData.onGenerateSummaryNote?.(orchData.teamId) },
               ]}
             />
             <button

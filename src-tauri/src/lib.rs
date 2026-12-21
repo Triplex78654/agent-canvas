@@ -82,6 +82,8 @@ struct SpawnOptions {
     replay_history: bool,
     session_id: Option<String>,
     resume: bool,
+    /// Language of what the app prints in the console.
+    lang: String,
 }
 
 /// The console whose separate folder is used: an AI that reviews another one's work shares its folder.
@@ -96,7 +98,7 @@ struct Folder {
 
 impl Default for SpawnOptions {
     fn default() -> Self {
-        Self { command_type: "claude".into(), custom_command: String::new(), cols: 80, rows: 24, cwd: None, separate_folder: false, folder: None, replay_history: false, session_id: None, resume: false }
+        Self { command_type: "claude".into(), custom_command: String::new(), cols: 80, rows: 24, cwd: None, separate_folder: false, folder: None, replay_history: false, session_id: None, resume: false, lang: String::new() }
     }
 }
 
@@ -137,6 +139,7 @@ async fn pty_spawn(app: AppHandle, pty: State<'_, PtyManager>, id: String, optio
                     cols: options.cols.clamp(20, 500),
                     rows: options.rows.clamp(5, 300),
                     replay_history: options.replay_history,
+                    english: options.lang == "en",
                 },
             )?;
             Ok(json!({ "ok": true, "mode": "rust-pty", "reused": reused }))

@@ -1,6 +1,7 @@
 {
   "name": "agent-canvas",
-  "version": "1.6.0",
+  "version": "1.7.0",
+  "desktopName": "agent-canvas.desktop",
   "private": true,
   "description": "Agent Canvas - Canvas infini pour piloter plusieurs IA en ligne de commande (Claude Code, Codex, Gemini CLI, Antigravity, Ollama…)",
   "main": "electron/main.cjs",
@@ -15,7 +16,10 @@
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test:desktop": "node tests/desktop/desktop.mjs",
     "dist:win": "npm run build && electron-builder --win nsis --publish never",
-    "release:win": "npm run build && electron-builder --win nsis --publish always"
+    "release:win": "npm run build && electron-builder --win nsis --publish always",
+    "postinstall": "node scripts/fix-node-pty.cjs",
+    "dist:linux": "npm run build && electron-builder --linux --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
@@ -50,7 +54,10 @@
     "vitest": "^5.1.2",
     "wait-on": "^8.0.2"
   },
-  "author": "Triplex78654",
+  "author": {
+    "name": "Triplex78654",
+    "email": "195609951+Triplex78654@users.noreply.github.com"
+  },
   "license": "MIT",
   "homepage": "https://github.com/Triplex78654/agent-canvas",
   "repository": {
@@ -79,7 +86,8 @@
       "enableNodeCliInspectArguments": false,
       "enableCookieEncryption": true,
       "enableEmbeddedAsarIntegrityValidation": true,
-      "onlyLoadAppFromAsar": true
+      "onlyLoadAppFromAsar": true,
+      "resetAdHocDarwinSignature": true
     },
     "win": {
       "target": [
@@ -110,7 +118,44 @@
         "repo": "agent-canvas",
         "releaseType": "release"
       }
-    ]
+    ],
+    "linux": {
+      "syncDesktopName": true,
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/icon-512.png",
+      "category": "Development",
+      "artifactName": "Agent-Canvas-${version}-linux-x64.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/icon-512.png",
+      "category": "public.app-category.developer-tools",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "Agent-Canvas-${version}-mac-${arch}.${ext}"
+    }
   },
   "overrides": {
     "electron-updater": {

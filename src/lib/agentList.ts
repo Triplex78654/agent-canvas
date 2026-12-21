@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Node } from '@xyflow/react';
 import type { AgentStatus, ConsoleNodeData, TeamNodeData } from '../types';
 
@@ -11,11 +12,11 @@ export interface AgentListItem {
 
 function describe(data: ConsoleNodeData): Pick<AgentListItem, 'state' | 'hint'> {
   if (data.attentionRequired) return { state: 'attention', hint: data.attentionRequired };
-  if ((data.status as AgentStatus) === 'error') return { state: 'attention', hint: 'Erreur dans la console' };
-  if (!data.started) return { state: 'stopped', hint: 'Arrêtée' };
-  if (data.paused) return { state: 'ready', hint: 'En pause' };
-  if (data.status === 'running') return { state: 'working', hint: 'Travaille…' };
-  return { state: 'ready', hint: 'Prête' };
+  if ((data.status as AgentStatus) === 'error') return { state: 'attention', hint: t('Erreur dans la console') };
+  if (!data.started) return { state: 'stopped', hint: t('Arrêtée') };
+  if (data.paused) return { state: 'ready', hint: t('En pause') };
+  if (data.status === 'running') return { state: 'working', hint: t('Travaille…') };
+  return { state: 'ready', hint: t('Prête') };
 }
 
 const ORDER = { attention: 0, working: 1, ready: 2, stopped: 3 } as const;

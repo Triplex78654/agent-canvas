@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Edge, Node } from '@xyflow/react';
 import type {
   ConsoleNodeData,
@@ -58,7 +59,7 @@ export function serializeGraph(
         position: { x: Math.round(n.position.x), y: Math.round(n.position.y) },
         width: Math.round(width),
         height: Math.round(height),
-        label: sd.title || 'Synthèse de Mission',
+        label: sd.title || t('Synthèse de Mission'),
         summaryContent: sd.content,
       };
     }
@@ -86,7 +87,7 @@ export function serializeGraph(
         position: { x: Math.round(n.position.x), y: Math.round(n.position.y) },
         width: Math.round(width),
         height: Math.round(height),
-        label: td.label || 'Pipeline Automatique',
+        label: td.label || t('Pipeline Automatique'),
         intervalMinutes: td.intervalMinutes,
         triggerActive: td.active,
         triggerPrompt: td.triggerPrompt,

@@ -19,7 +19,10 @@ import '@fontsource/jetbrains-mono/latin-ext-600.css';
 import './index.css';
 import './glass.css';
 import { installTauriBridge, isTauri } from './lib/tauriBridge';
+import { LANG } from './i18n';
 import { applyTheme, loadTheme } from './lib/theme';
+
+document.documentElement.lang = LANG;
 
 async function start() {
   // The bridge has to be there before the interface looks for it.

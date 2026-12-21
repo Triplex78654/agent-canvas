@@ -274,6 +274,8 @@ export interface AgentCanvasBridge {
       folder?: FolderOwner;
       sessionId?: string;
       resume?: boolean;
+      /** Language of what the engine prints in the console. */
+      lang?: 'fr' | 'en';
       replayHistory?: boolean;
     }
   ) => Promise<{ ok: boolean; mode?: string; shell?: string; reused?: boolean; error?: string }>;

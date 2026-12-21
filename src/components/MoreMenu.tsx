@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { MoreHorizontal, type LucideIcon } from 'lucide-react';
 
@@ -11,7 +12,7 @@ export interface MoreMenuItem {
 /** Top-bar menu for what is not needed all the time (help, sounds, keys…). */
 export const MoreMenu: React.FC<{ items: MoreMenuItem[]; title?: string; up?: boolean; compact?: boolean }> = ({
   items,
-  title = 'Aide, sons et support',
+  title = t('Aide, sons et support'),
   up = false,
   compact = false,
 }) => {
@@ -40,7 +41,7 @@ export const MoreMenu: React.FC<{ items: MoreMenuItem[]; title?: string; up?: bo
         className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border border-[#2d2a37] shadow-card text-xs text-zinc-200 cursor-pointer"
       >
         <MoreHorizontal className="w-3.5 h-3.5" />
-        {!compact && <span className="font-medium">Plus</span>}
+        {!compact && <span className="font-medium">{t('Plus')}</span>}
       </button>
       {open && (
         <div role="menu" className={`absolute right-0 ${up ? 'bottom-full mb-3' : 'top-full mt-2'} w-56 p-1.5 rounded-2xl bg-[#1c1a22] border border-[#2d2a37] shadow-card`}>

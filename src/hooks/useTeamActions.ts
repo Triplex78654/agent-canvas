@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React, { useCallback, useEffect, useRef } from 'react';
 import type { Edge, Node } from '@xyflow/react';
 import {
@@ -347,7 +348,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           latestReply?.text ||
           scrollbackFallback ||
           customInstruction ||
-          `Analyse et poursuis le travail initié par ${sourceData.label}.`;
+          t('Analyse et poursuis le travail initié par {0}.', sourceData.label);
 
         const orchNode = nds.find(
           (n) =>
@@ -371,7 +372,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
             fromLabel: sourceData.label || 'Agent',
             fromCommandType: sourceData.commandType || 'claude',
             toNodeId: target.id,
-            toLabel: targetData.label || 'Coéquipier',
+            toLabel: targetData.label || t('Coéquipier'),
             summaryText: replyContent.slice(0, 260),
             timestamp: new Date().toLocaleTimeString(),
           });
@@ -380,12 +381,10 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         const instructionText =
           customInstruction ||
           (mode === 'debate'
-            ? `Challenge la proposition de ${sourceData.label}, identifie les points faibles et propose une version améliorée.`
-            : `Analyse la proposition de ton coéquipier ${sourceData.label}, complète-la et poursuis le travail.${
-                orchData?.lastBroadcastPrompt
-                  ? ` (Mission initiale : ${orchData.lastBroadcastPrompt})`
-                  : ''
-              }`);
+            ? t('Challenge la proposition de {0}, identifie les points faibles et propose une version améliorée.', sourceData.label)
+            : t('Analyse la proposition de ton coéquipier {0}, complète-la et poursuis le travail.{1}', sourceData.label, orchData?.lastBroadcastPrompt
+                  ? t(' (Mission initiale : {0})', orchData.lastBroadcastPrompt)
+                  : ''));
 
         return nds.map((node) => {
           if (
@@ -441,7 +440,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           | OrchestratorNodeData
           | undefined;
         const originalBrief =
-          orchData?.lastBroadcastPrompt || 'Mission d’équipe';
+          orchData?.lastBroadcastPrompt || t('Mission d’équipe');
 
         const parts: { label: string; commandType: string; text: string }[] =
           [];
@@ -453,7 +452,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
             .trim()
             .slice(-1600);
           const text =
-            latest?.text || scrollback || 'Travail en cours...';
+            latest?.text || scrollback || t('Travail en cours...');
           parts.push({
             label: mData.label || 'Agent',
             commandType: mData.commandType || 'claude',
@@ -477,14 +476,14 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           teamId,
           fromNodeId: orchNode?.id || 'orchestrator',
-          fromLabel: orchData?.label || 'Orchestrateur',
+          fromLabel: orchData?.label || t('Orchestrateur'),
           fromCommandType: 'orchestrator',
           toNodeId: leadMember.id,
           toLabel: leadData.label || 'Agent 1 (Lead)',
-          summaryText: `Synthèse & assemblage de toutes les parties pour : "${originalBrief.slice(
+          summaryText: t('Synthèse & assemblage de toutes les parties pour : "{0}"', originalBrief.slice(
             0,
             120
-          )}"`,
+          )),
           timestamp: new Date().toLocaleTimeString(),
         });
 
@@ -580,7 +579,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         const promptByMemberId = new Map(
           workflow.members.map((member) => [
             member.id,
-            `[MISSION D'ÉQUIPE · TÂCHE VALIDÉE PAR LE CHEF DE PROJET]\nMission initiale : "${workflow.originalBrief}"\n\nPlan partagé :\n${sharedPlan}\n\nTa tâche précise : ${plannedTasks.get(member.id)}\n\nLivre un résultat concret, indique les décisions prises, les dépendances utilisées et tout blocage. Ne rédige pas la réponse finale à l'utilisateur : le chef de projet assemblera les contributions de toute l'équipe.`,
+            t('[MISSION D\'ÉQUIPE · TÂCHE VALIDÉE PAR LE CHEF DE PROJET]\nMission initiale : "{0}"\n\nPlan partagé :\n{1}\n\nTa tâche précise : {2}\n\nLivre un résultat concret, indique les décisions prises, les dépendances utilisées et tout blocage. Ne rédige pas la réponse finale à l\'utilisateur : le chef de projet assemblera les contributions de toute l\'équipe.', workflow.originalBrief, sharedPlan, plannedTasks.get(member.id)),
           ])
         );
 
@@ -593,7 +592,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
             fromCommandType: record.commandType,
             toNodeId: member.id,
             toLabel: member.label,
-            summaryText: `Tâche attribuée par le chef de projet : ${plannedTasks.get(member.id)?.slice(0, 200)}`,
+            summaryText: t('Tâche attribuée par le chef de projet : {0}', plannedTasks.get(member.id)?.slice(0, 200)),
             timestamp,
           });
         }
@@ -621,7 +620,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
 
       if (workflow.phase === 'final') {
         if (record.nodeId === workflow.orderedMemberIds[0]) {
-          finishMission(record.teamId, 'split', `Résultat assemblé par ${record.label}`);
+          finishMission(record.teamId, 'split', t('Résultat assemblé par {0}', record.label));
         }
         return;
       }
@@ -634,7 +633,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           finishMission(
             record.teamId,
             workflow.mode,
-            workflow.mode === 'match' ? 'Match terminé : compare et garde le meilleur' : 'Toutes les IA ont répondu'
+            workflow.mode === 'match' ? t('Match terminé : compare et garde le meilleur') : t('Toutes les IA ont répondu')
           );
         }
         return;
@@ -643,7 +642,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
       if (workflow.mode === 'review') {
         const reviewerId = workflow.orderedMemberIds[workflow.orderedMemberIds.length - 1];
         const lastWorkerId = workflow.orderedMemberIds[workflow.orderedMemberIds.length - 2];
-        const labelOf = (id: string) => workflow.members?.find((m) => m.id === id)?.label || 'Coéquipier';
+        const labelOf = (id: string) => workflow.members?.find((m) => m.id === id)?.label || t('Coéquipier');
         const tell = (toId: string, summaryText: string) =>
           recordInterAgentMessage({
             id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -660,12 +659,12 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           workflow.phase = undefined;
           const verdict = parseReviewVerdict(record.text);
           if (verdict !== 'changes') {
-            finishMission(record.teamId, 'review', verdict ? `Validé par ${record.label}` : `Relu par ${record.label}, sans verdict clair : lis sa réponse`);
+            finishMission(record.teamId, 'review', verdict ? t('Validé par {0}', record.label) : t('Relu par {0}, sans verdict clair : lis sa réponse', record.label));
           } else if ((workflow.corrections || 0) >= MAX_CORRECTIONS) {
-            finishMission(record.teamId, 'review', `${record.label} demande encore des corrections : à toi de décider`);
+            finishMission(record.teamId, 'review', t('{0} demande encore des corrections : à toi de décider', record.label));
           } else {
             workflow.corrections = (workflow.corrections || 0) + 1;
-            tell(lastWorkerId, `Corrections demandées (${workflow.corrections}/${MAX_CORRECTIONS})`);
+            tell(lastWorkerId, t('Corrections demandées ({0}/{1})', workflow.corrections, MAX_CORRECTIONS));
             playCanvasSound('relay');
             triggerTeamPulse(record.teamId);
             sendPromptTo(lastWorkerId, buildFixPrompt(record.label, record.text, workflow.originalBrief));
@@ -718,11 +717,11 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           teamId: record.teamId,
           fromNodeId: 'orchestrator',
-          fromLabel: 'Orchestrateur',
+          fromLabel: t('Orchestrateur'),
           fromCommandType: 'orchestrator',
           toNodeId: leadId,
           toLabel: parts[0].label,
-          summaryText: `Toutes les parties sont terminées. Assemblage final de : "${workflow.originalBrief.slice(0, 120)}"`,
+          summaryText: t('Toutes les parties sont terminées. Assemblage final de : "{0}"', workflow.originalBrief.slice(0, 120)),
           timestamp: new Date().toLocaleTimeString(),
         });
         playCanvasSound('relay');
@@ -754,7 +753,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
       if (record.nodeId !== expectedSenderId) return;
 
       if (workflow.currentStepIndex >= workflow.maxSteps) {
-        finishMission(record.teamId, workflow.mode, `Dernière réponse : ${record.label}`);
+        finishMission(record.teamId, workflow.mode, t('Dernière réponse : {0}', record.label));
         return;
       }
 
@@ -779,15 +778,15 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
           fromLabel: record.label,
           fromCommandType: record.commandType,
           toNodeId: nextNodeId,
-          toLabel: nextData.label || 'Coéquipier',
+          toLabel: nextData.label || t('Coéquipier'),
           summaryText: record.text.slice(0, 260),
           timestamp: new Date().toLocaleTimeString(),
         });
 
         const stepInstruction =
           workflow.mode === 'debate'
-            ? `Débat IA : examine la réponse de ${record.label}, challenge ou enrichis sa proposition pour la mission "${workflow.originalBrief}".`
-            : `Relais IA : prends le relais de ${record.label} et réalise ta partie pour la mission "${workflow.originalBrief}".`;
+            ? t('Débat IA : examine la réponse de {0}, challenge ou enrichis sa proposition pour la mission "{1}".', record.label, workflow.originalBrief)
+            : t('Relais IA : prends le relais de {0} et réalise ta partie pour la mission "{1}".', record.label, workflow.originalBrief);
 
         const relayPrompt = formatTeammateRelayPrompt(
           record.label,
@@ -933,11 +932,11 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
             id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             teamId,
             fromNodeId: orchNode?.id || 'orchestrator',
-            fromLabel: orchData?.label || 'Orchestrateur',
+            fromLabel: orchData?.label || t('Orchestrateur'),
             fromCommandType: 'orchestrator',
             toNodeId: leadId,
             toLabel: planningMembers[0].label,
-            summaryText: `Le chef de projet analyse la mission et prépare les tâches pour ${planningMembers.length} agents.`,
+            summaryText: t('Le chef de projet analyse la mission et prépare les tâches pour {0} agents.', planningMembers.length),
             timestamp,
           });
           const planningPrompt = buildProjectPlanningPrompt(prompt, planningMembers);
@@ -1010,29 +1009,29 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
 
           const modeBadge =
             mode === 'relay'
-              ? 'Relais IA'
+              ? t('Relais IA')
               : mode === 'review'
-              ? 'Relecture'
-              : 'Débat IA';
+              ? t('Relecture')
+              : t('Débat IA');
 
           recordInterAgentMessage({
             id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             teamId,
             fromNodeId: orchNode?.id || 'orchestrator',
-            fromLabel: orchData?.label || 'Orchestrateur',
+            fromLabel: orchData?.label || t('Orchestrateur'),
             fromCommandType: 'orchestrator',
             toNodeId: firstMemberId,
             toLabel: firstData.label || 'Agent 1',
-            summaryText: `Mission (${modeBadge}) : ${prompt.slice(0, 180)}`,
+            summaryText: t('Mission ({0}) : {1}', modeBadge, prompt.slice(0, 180)),
             timestamp,
           });
 
           const firstAgentPrompt =
             mode === 'relay'
-              ? `[MISSION D'ÉQUIPE · RELAIS IA (Étape 1/${orderedIds.length}, ta réponse sera transmise automatiquement à ${secondData.label})] ${prompt}`
+              ? t('[MISSION D\'ÉQUIPE · RELAIS IA (Étape 1/{0}, ta réponse sera transmise automatiquement à {1})] {2}', orderedIds.length, secondData.label, prompt)
               : mode === 'review'
-              ? `[MISSION D'ÉQUIPE] ${prompt} — Fais le travail, vérifie-le, puis résume ce que tu as changé : une autre IA va le relire.`
-              : `[MISSION D'ÉQUIPE · DÉBAT IA (Tour 1, propose ton approche à ${secondData.label} pour qu'il la challenge)] ${prompt}`;
+              ? t('[MISSION D\'ÉQUIPE] {0} — Fais le travail, vérifie-le, puis résume ce que tu as changé : une autre IA va le relire.', prompt)
+              : t('[MISSION D\'ÉQUIPE · DÉBAT IA (Tour 1, propose ton approche à {0} pour qu\'il la challenge)] {1}', secondData.label, prompt);
 
           return nds.map((node) => {
             if (
@@ -1088,7 +1087,7 @@ export function useTeamActions({ setNodes, setEdges, setPulsingTeamIds }: TeamAc
         }
         const sentPrompt =
           mode === 'match' && targetMembers.length > 1
-            ? `${prompt} — Travaille seul, dans le dossier où tu es : d'autres IA font la même tâche de leur côté et le meilleur résultat sera gardé. Termine par un court résumé de ce que tu as fait.`
+            ? t('{0} — Travaille seul, dans le dossier où tu es : d\'autres IA font la même tâche de leur côté et le meilleur résultat sera gardé. Termine par un court résumé de ce que tu as fait.', prompt)
             : prompt;
 
         return nds.map((node) => {

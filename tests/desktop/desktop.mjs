@@ -94,7 +94,11 @@ async function launchRust() {
 async function launch(...extra) {
   if (rustApp) {
     const started = await launchRust();
-    await started.page.evaluate(() => localStorage.setItem('agent-canvas:tutorial-seen:v1', '1'));
+    await started.page.evaluate(() => {
+      localStorage.setItem('agent-canvas:tutorial-seen:v1', '1');
+      localStorage.setItem('agent-canvas:lang', 'fr');
+    });
+    await started.page.reload();
     started.page.on('dialog', (d) => d.accept().catch(() => {}));
     await started.page.locator('.react-flow__node').first().waitFor({ timeout: 40_000 });
     return started;
@@ -108,7 +112,9 @@ async function launch(...extra) {
   page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.evaluate(() => {
     localStorage.setItem('agent-canvas:tutorial-seen:v1', '1');
+    localStorage.setItem('agent-canvas:lang', 'fr');
   });
+  await page.reload();
   page.on('dialog', (d) => d.accept().catch(() => {}));
   await page.locator('.react-flow__node').first().waitFor({ timeout: 40_000 });
   return { app, page };
@@ -187,6 +193,14 @@ try {
   await page.screenshot({ path: path.join(shots, '7-review.png') });
   assert.equal(fs.readFileSync(path.join(project, 'fix.txt'), 'utf8'), 'corrected');
   await page.evaluate(() => Promise.all(['Alpha', 'Beta'].map((id) => window.agentCanvasAPI.killPty(id))));
+  await app.close();
+
+  // English: the same project, one switch in the menu.
+  ({ app, page } = await launch());
+  await page.locator('.app-top-bar').getByText('Plus', { exact: true }).click();
+  await page.getByText('Language / Langue').click();
+  await page.getByText('New console').waitFor();
+  await page.screenshot({ path: path.join(shots, '8-english.png') });
   await app.close();
 
   // See-through window: opens, shows the page, survives maximise and restore.

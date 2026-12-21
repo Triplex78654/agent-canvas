@@ -21,6 +21,8 @@ Un canvas infini pour piloter **plusieurs IA en ligne de commande en même temps
 
 > Agent Canvas ne contient **aucune IA** et ne donne aucun accès gratuit : il pilote les outils déjà installés sur ton PC, avec **tes** comptes et **tes** quotas.
 
+L'interface est en **français et en anglais** (menu **Plus > Language / Langue**).
+
 ## Installation (Windows)
 
 1. Télécharge `Agent-Canvas-Setup-x.y.z.exe` dans les [Releases](https://github.com/Triplex78654/agent-canvas/releases/latest).
@@ -28,6 +30,8 @@ Un canvas infini pour piloter **plusieurs IA en ligne de commande en même temps
 3. Au premier lancement, l'écran **« Mes IA »** te dit quelles IA sont déjà installées et comment installer les autres.
 
 Les mises à jour se font **dans l'app** : elle vérifie toute seule au démarrage (et toutes les 6 h), ou via le bouton **Mises à jour** en haut à droite. La nouvelle version se télécharge en arrière-plan, puis le bouton affiche **« vX.Y.Z prête · Redémarrer »**. Pas besoin de retourner sur GitHub.
+
+**Mac et Linux** (nouveau) : les fichiers `.dmg`, `.AppImage` et `.deb` sont dans la même release. Ils passent les tests automatiques mais ont encore été peu utilisés. Sur Mac, si l'ouverture est bloquée : **Réglages Système > Confidentialité et sécurité > Ouvrir quand même** ; les mises à jour s'y font à la main.
 
 ### Installer au moins une IA
 

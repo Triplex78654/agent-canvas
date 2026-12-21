@@ -78,14 +78,14 @@ describe('PtyManager', () => {
     fake.procs[0].emitData(typed); // the shell echoes the command: not an exit
     vi.advanceTimersByTime(2000);
     expect(mgr.getSessionState('c1').atShellPrompt).toBe(false);
-    fake.procs[0].emitData('\r\n[Agent Canvas] Retour au terminal\r\n~/projet main ❯ ');
+    fake.procs[0].emitData('\r\n[Agent Canvas] Terminal\r\n~/projet main ❯ ');
     expect(mgr.getSessionState('c1').atShellPrompt).toBe(true);
     // The next mission relaunches the AI instead of typing into the shell.
     expect(mgr.spawnSession('c1', { commandType: 'claude' }).reused).toBeUndefined();
   });
 
   it('never prints the exit marker as such in the typed command', () => {
-    for (const win of [true, false]) expect(withExitMarker('claude', win)).not.toContain('Retour au terminal');
+    for (const win of [true, false]) expect(withExitMarker('claude', win)).not.toContain('Terminal');
   });
 
   it('buffers output while paused and flushes it on resume', () => {

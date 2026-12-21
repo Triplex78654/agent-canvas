@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React, { useState } from 'react';
 import { FolderGit2, GraduationCap, HelpCircle, LayoutGrid, Play, Users, X, type LucideIcon } from 'lucide-react';
 
@@ -45,47 +46,47 @@ export const InteractiveTutorialModal: React.FC<InteractiveTutorialModalProps> =
   const steps: Step[] = [
     {
       icon: LayoutGrid,
-      title: 'Plusieurs IA sur un seul tableau',
+      title: t('Plusieurs IA sur un seul tableau'),
       lines: [
-        "Chaque fenêtre est un vrai terminal avec une IA dedans : Claude Code, Codex, Ollama… Tu les déplaces, tu les agrandis, et tout est sauvegardé.",
-        "L'application utilise les abonnements que tu as déjà. Sans abonnement, Ollama fait tourner une IA gratuite sur ton PC.",
+        t('Chaque fenêtre est un vrai terminal avec une IA dedans : Claude Code, Codex, Ollama… Tu les déplaces, tu les agrandis, et tout est sauvegardé.'),
+        t('L\'application utilise les abonnements que tu as déjà. Sans abonnement, Ollama fait tourner une IA gratuite sur ton PC.'),
       ],
-      action: { label: 'Ajouter 4 consoles gratuites', run: onSpawnFreeSquad },
+      action: { label: t('Ajouter 4 consoles gratuites'), run: onSpawnFreeSquad },
     },
     {
       icon: Play,
-      title: 'Démarrer une IA',
+      title: t('Démarrer une IA'),
       lines: [
-        "Choisis l'IA dans la console, puis clique sur « Démarrer ». Au premier lancement, elle te demande de te connecter.",
-        "Après un redémarrage de l'application, « Reprendre » retrouve la conversation là où tu l'avais laissée (Claude Code, Codex et OpenCode).",
+        t('Choisis l\'IA dans la console, puis clique sur « Démarrer ». Au premier lancement, elle te demande de te connecter.'),
+        t('Après un redémarrage de l\'application, « Reprendre » retrouve la conversation là où tu l\'avais laissée (Claude Code, Codex et OpenCode).'),
       ],
-      action: { label: 'Démarrer toutes les consoles', run: onStartAllConsoles },
+      action: { label: t('Démarrer toutes les consoles'), run: onStartAllConsoles },
     },
     {
       icon: FolderGit2,
-      title: 'Ouvrir ton projet',
+      title: t('Ouvrir ton projet'),
       lines: [
-        "Le bouton « Projet », en bas, choisit le dossier sur lequel les IA travaillent.",
-        "Avec « Un dossier par IA », chacune travaille sur sa propre copie. Tu regardes ce qu'elle a changé, puis tu gardes ou tu jettes.",
+        t('Le bouton « Projet », en bas, choisit le dossier sur lequel les IA travaillent.'),
+        t('Avec « Un dossier par IA », chacune travaille sur sa propre copie. Tu regardes ce qu\'elle a changé, puis tu gardes ou tu jettes.'),
       ],
     },
     {
       icon: Users,
-      title: 'Faire travailler une équipe',
+      title: t('Faire travailler une équipe'),
       lines: [
-        "Sélectionne des consoles et clique sur « Grouper ». Tu écris une seule mission, et l'équipe s'organise.",
-        "Match : elles font toutes la même tâche et tu gardes la meilleure. Relecture : une IA code, une autre vérifie et demande des corrections.",
+        t('Sélectionne des consoles et clique sur « Grouper ». Tu écris une seule mission, et l\'équipe s\'organise.'),
+        t('Match : elles font toutes la même tâche et tu gardes la meilleure. Relecture : une IA code, une autre vérifie et demande des corrections.'),
       ],
     },
     {
       icon: HelpCircle,
-      title: 'Si tu bloques',
+      title: t('Si tu bloques'),
       lines: [
-        "Le « ? » en haut de chaque console explique cette IA et ses commandes.",
-        "Le menu « Plus », en haut à droite, contient ce tutoriel, l'aide et le support.",
+        t('Le « ? » en haut de chaque console explique cette IA et ses commandes.'),
+        t('Le menu « Plus », en haut à droite, contient ce tutoriel, l\'aide et le support.'),
       ],
       action: {
-        label: "Ouvrir l'aide des IA",
+        label: t('Ouvrir l\'aide des IA'),
         run: () => {
           finish();
           onOpenAiHelp();
@@ -101,9 +102,9 @@ export const InteractiveTutorialModal: React.FC<InteractiveTutorialModalProps> =
       <div className="animate-node-appear w-full max-w-xl rounded-2xl bg-[#1c1a22] border border-[#2d2a37] shadow-card">
         <header className="flex items-center justify-between px-5 py-4 border-b border-[#2d2a37]">
           <span className="flex items-center gap-2 text-[13px] text-zinc-300">
-            <GraduationCap className="w-4 h-4" /> Tutoriel, étape {step + 1} sur {steps.length}
+            <GraduationCap className="w-4 h-4" /> {t('Tutoriel, étape')} {step + 1} {t('sur')} {steps.length}
           </span>
-          <button type="button" title="Fermer le tutoriel" onClick={finish} className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-zinc-800">
+          <button type="button" title={t('Fermer le tutoriel')} onClick={finish} className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-zinc-800">
             <X className="w-4 h-4" />
           </button>
         </header>
@@ -127,7 +128,7 @@ export const InteractiveTutorialModal: React.FC<InteractiveTutorialModalProps> =
                 }}
                 className="px-3.5 py-2 rounded-xl bg-[#24212c] hover:bg-[#2d2a37] border border-[#2d2a37] text-[13px] text-zinc-100 disabled:opacity-50"
               >
-                {done ? 'Fait' : current.action.label}
+                {done ? t('Fait') : current.action.label}
               </button>
             )}
             {last && (
@@ -139,7 +140,7 @@ export const InteractiveTutorialModal: React.FC<InteractiveTutorialModalProps> =
                 }}
                 className="text-[13px] text-zinc-300 underline underline-offset-2"
               >
-                Signaler un problème
+                {t('Signaler un problème')}
               </button>
             )}
           </div>
@@ -147,7 +148,7 @@ export const InteractiveTutorialModal: React.FC<InteractiveTutorialModalProps> =
 
         <footer className="flex items-center justify-between px-5 py-4 border-t border-[#2d2a37]">
           <button type="button" disabled={step === 0} onClick={() => go(step - 1)} className="px-3 py-2 rounded-xl text-[13px] text-zinc-300 hover:text-white disabled:opacity-40">
-            Précédent
+            {t('Précédent')}
           </button>
           <button
             type="button"
@@ -158,7 +159,7 @@ export const InteractiveTutorialModal: React.FC<InteractiveTutorialModalProps> =
             }}
             className="px-4 py-2 rounded-xl bg-[#ff6a3d] text-white text-[13px] font-medium"
           >
-            {last ? 'Terminer' : 'Suivant'}
+            {last ? t('Terminer') : t('Suivant')}
           </button>
         </footer>
       </div>

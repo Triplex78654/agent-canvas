@@ -1,3 +1,4 @@
+import { s, t, tError } from '../i18n';
 import React, { useState } from 'react';
 import { Handle, NodeProps, NodeResizer, Position } from '@xyflow/react';
 import {
@@ -70,7 +71,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
         setLastCommit(res.lastCommitMessage || '');
         if (res.branchName) onGitInfoRef.current?.({ branchName: res.branchName });
       } else {
-        setGitError(res.error || 'Lecture git impossible.');
+        setGitError(tError(res.error) || t('Lecture git impossible.'));
         setGitFiles([]);
         setTotalModified(0);
         setLastCommit('');
@@ -92,16 +93,12 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
 
   const handleInject = () => {
     if (!projectPath) return;
-    const summary = `[CONTEXTE PROJET ACTIF]\nChemin : ${projectPath}\nBranche Git : ${
-      branchName || 'inconnue'
-    }${lastCommit ? `\nDernier commit : ${lastCommit}` : ''}\nFichiers modifiés (${totalModified}) :\n${
-      gitFiles.length
+    const summary = t('[CONTEXTE PROJET ACTIF]\nChemin : {0}\nBranche Git : {1}{2}\nFichiers modifiés ({3}) :\n{4}', projectPath, branchName || '?', lastCommit ? t('\nDernier commit : {0}', lastCommit) : '', totalModified, gitFiles.length
         ? gitFiles
             .slice(0, 40)
             .map((f) => `- [${f.status.toUpperCase()}] ${f.name}`)
             .join('\n')
-        : '- (aucun)'
-    }`;
+        : '- (aucun)');
 
     ws.onInjectContextToTeam?.(summary);
     setInjectedFeedback(true);
@@ -155,7 +152,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           </div>
           <div>
             <h4 className="font-bold text-xs text-zinc-100 flex items-center gap-1.5">
-              <span>Projet</span>
+              <span>{t('Projet')}</span>
             </h4>
           </div>
         </div>
@@ -165,7 +162,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             <button
               onClick={refreshGit}
               className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
-              title="Rafraîchir le statut git"
+              title={t('Rafraîchir le statut git')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -173,7 +170,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <button
             onClick={() => ws.onClose?.(id)}
             className="p-1 rounded text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-            title="Fermer le panneau workspace"
+            title={t('Fermer le panneau workspace')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -191,7 +188,7 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           title={lastCommit || undefined}
         >
           <GitCommit className="w-3 h-3 text-[#ff6a3d] shrink-0" />
-          <span>{totalModified} modif{totalModified > 1 ? 's' : ''}</span>
+          <span>{totalModified} {t('modif')}{s(totalModified)}</span>
         </span>
       </div>
 
@@ -222,15 +219,15 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             <span
               onDoubleClick={() => setIsEditingPath(true)}
               className="truncate max-w-[240px] text-zinc-300 cursor-pointer hover:text-zinc-100"
-              title={projectPath ? `${projectPath} (double-clic pour taper un chemin)` : 'Aucun dossier choisi'}
+              title={projectPath ? t('{0} (double-clic pour taper un chemin)', projectPath) : t('Aucun dossier choisi')}
             >
-              {projectPath || 'Aucun dossier choisi'}
+              {projectPath || t('Aucun dossier choisi')}
             </span>
             <button
               onClick={handlePickFolder}
               className="text-[10px] px-2 py-0.5 rounded border border-[#2d2a37] text-zinc-300 hover:border-[#ff6a3d] hover:text-white shrink-0"
             >
-              {projectPath ? 'Changer' : 'Choisir…'}
+              {projectPath ? t('Changer') : t('Choisir…')}
             </button>
           </div>
         )}
@@ -246,9 +243,9 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               className="mt-0.5"
             />
             <span>
-              <strong>Un dossier par IA</strong>
+              <strong>{t('Un dossier par IA')}</strong>
               <span className="block text-zinc-400 leading-snug">
-                Les IA n'écrasent plus le travail des autres. En Relais et en Relecture, elles partagent le dossier de la première.
+                {t('Les IA n\'écrasent plus le travail des autres. En Relais et en Relecture, elles partagent le dossier de la première.')}
               </span>
             </span>
           </label>
@@ -260,25 +257,25 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       <div className="flex-1 p-3 overflow-y-auto space-y-1.5 font-mono text-[11px]">
         <div className="text-[10px] uppercase font-semibold text-zinc-500 tracking-wider mb-1 flex items-center gap-1">
           <FileDiff className="w-3 h-3 text-[#ff6a3d]" />
-          <span>Fichiers modifiés dans le repo</span>
+          <span>{t('Fichiers modifiés dans le repo')}</span>
         </div>
 
         {projectPath && (
           <p className="text-[10px] text-zinc-500 font-sans leading-snug mb-1">
-            Les consoles se lancent dans ce dossier (une console déjà ouverte change de dossier à sa prochaine mission).
+            {t('Les consoles se lancent dans ce dossier (une console déjà ouverte change de dossier à sa prochaine mission).')}
           </p>
         )}
         {!projectPath && (
           <p className="text-[11px] text-zinc-400 font-sans leading-snug">
-            Choisis le dossier de ton projet : les consoles s'y lanceront et ce panneau affichera le vrai statut git.
+            {t('Choisis le dossier de ton projet : les consoles s\'y lanceront et ce panneau affichera le vrai statut git.')}
           </p>
         )}
         {projectPath && !canReadGit && (
-          <p className="text-[11px] text-zinc-500 font-sans">Le statut git n'est disponible que dans l'app desktop.</p>
+          <p className="text-[11px] text-zinc-500 font-sans">{t('Le statut git n\'est disponible que dans l\'app desktop.')}</p>
         )}
         {gitError && <p className="text-[11px] text-amber-300 font-sans leading-snug">{gitError}</p>}
         {projectPath && canReadGit && !gitError && !loading && gitFiles.length === 0 && (
-          <p className="text-[11px] text-emerald-300/80 font-sans">✓ Rien à commiter, le dépôt est propre.</p>
+          <p className="text-[11px] text-emerald-300/80 font-sans">{t('✓ Rien à commiter, le dépôt est propre.')}</p>
         )}
 
         {gitFiles.map((file, idx) => (
@@ -315,12 +312,12 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           {injectedFeedback ? (
             <>
               <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-emerald-300">Contexte injecté !</span>
+              <span className="text-emerald-300">{t('Contexte injecté !')}</span>
             </>
           ) : (
             <>
               <Send className="w-3.5 h-3.5" />
-              <span>Envoyer ces modifications à l’équipe</span>
+              <span>{t('Envoyer ces modifications à l’équipe')}</span>
             </>
           )}
         </button>

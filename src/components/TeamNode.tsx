@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React, { useState } from 'react';
 import { Handle, NodeProps, NodeResizer, Position } from '@xyflow/react';
 import {
@@ -126,7 +127,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                   }`}
                 />
                 <span>
-                  {teamData.runningCount} / {teamData.memberCount} démarrées
+                  {teamData.runningCount} / {teamData.memberCount} {t('démarrées')}
                 </span>
               </span>
             </div>
@@ -138,20 +139,20 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <button
             onClick={() => teamData.onStartTeam?.(id)}
             className="flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-lg bg-[#ff6a3d]/15 hover:bg-[#ff6a3d]/25 text-[#ff6a3d] border border-[#ff6a3d]/40 text-xs font-medium transition-colors"
-            title="Démarrer toutes les consoles de l'équipe"
+            title={t('Démarrer toutes les consoles de l\'équipe')}
           >
             <Play className="w-3 h-3 fill-current" />
-            <span>Démarrer</span>
+            <span>{t('Démarrer')}</span>
           </button>
 
           {isActive && (
             <button
               onClick={() => teamData.onStopTeam?.(id)}
               className="flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-medium transition-colors"
-              title="Arrêter toutes les IA de l'équipe sans supprimer la Team"
+              title={t('Arrêter toutes les IA de l\'équipe sans supprimer la Team')}
             >
               <Square className="w-3 h-3 fill-current" />
-              <span>Arrêter</span>
+              <span>{t('Arrêter')}</span>
             </button>
           )}
 
@@ -161,7 +162,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               type="button"
               onClick={() => teamData.onScaleTeam?.(id, 'shrink')}
               className="px-2 py-0.5 text-xs font-mono text-zinc-300 hover:text-white hover:bg-zinc-800 rounded transition-colors"
-              title="Rétrécir le cadre d'équipe et toutes ses consoles (-)"
+              title={t('Rétrécir le cadre d\'équipe et toutes ses consoles (-)')}
             >
               −
             </button>
@@ -169,7 +170,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               type="button"
               onClick={() => teamData.onScaleTeam?.(id, 'toggle-max')}
               className="p-1 text-zinc-300 hover:text-[#ff6a3d] hover:bg-zinc-800 rounded transition-colors"
-              title="Agrandir / Adapter toute l'équipe et ses consoles"
+              title={t('Agrandir / Adapter toute l\'équipe et ses consoles')}
             >
               <Maximize2 className="w-3.5 h-3.5" />
             </button>
@@ -177,7 +178,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               type="button"
               onClick={() => teamData.onScaleTeam?.(id, 'expand')}
               className="px-2 py-0.5 text-xs font-mono text-zinc-300 hover:text-white hover:bg-zinc-800 rounded transition-colors"
-              title="Agrandir le cadre d'équipe et toutes ses consoles (+)"
+              title={t('Agrandir le cadre d\'équipe et toutes ses consoles (+)')}
             >
               +
             </button>
@@ -186,7 +187,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <button
             onClick={() => teamData.onAutoGridTeam?.(id)}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-            title="Réinitialiser la grille"
+            title={t('Réinitialiser la grille')}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
           </button>
@@ -194,7 +195,7 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <button
             onClick={() => setIsRenaming(true)}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-            title="Renommer l'équipe"
+            title={t('Renommer l\'équipe')}
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -202,19 +203,19 @@ export const TeamNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <button
             onClick={() => teamData.onUngroupTeam?.(id)}
             className="flex shrink-0 items-center gap-1 whitespace-nowrap px-2 py-1 rounded-lg text-zinc-400 hover:text-amber-300 hover:bg-amber-500/10 text-xs transition-colors"
-            title="Dissoudre le cadre d'équipe (conserve les consoles sur le canvas)"
+            title={t('Dissoudre le cadre d\'équipe (conserve les consoles sur le canvas)')}
           >
             <Ungroup className="w-3.5 h-3.5" />
-            <span>Dégrouper</span>
+            <span>{t('Dégrouper')}</span>
           </button>
 
           <button
             onClick={() => teamData.onCloseTeam?.(id)}
             className="flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/30 text-red-300 hover:text-red-200 border border-red-500/40 text-xs font-semibold transition-colors"
-            title="Fermer complètement la Team (ferme l'Orchestrateur, le cadre et toutes ses consoles IA)"
+            title={t('Fermer complètement la Team (ferme l\'Orchestrateur, le cadre et toutes ses consoles IA)')}
           >
             <X className="w-3.5 h-3.5" />
-            <span>Fermer</span>
+            <span>{t('Fermer')}</span>
           </button>
         </div>
       </div>

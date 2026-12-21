@@ -1,3 +1,4 @@
+import { LANG, t, tError } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { NodeProps, NodeResizer } from '@xyflow/react';
 import { Terminal } from '@xterm/xterm';
@@ -46,32 +47,32 @@ const STATUS_META: Record<
   { label: string; dotClass: string; badgeBg: string; textClass: string }
 > = {
   running: {
-    label: 'travaille',
+    label: t('travaille'),
     dotClass: 'bg-[#22c55e] shadow-[0_0_8px_#22c55e]',
     badgeBg: 'bg-[#22c55e]/10 border-[#22c55e]/30',
     textClass: 'text-[#22c55e]',
   },
   waiting: {
-    label: 'prête',
+    label: t('prête'),
     dotClass: 'bg-[#f97316] shadow-[0_0_8px_#f97316]',
     badgeBg: 'bg-[#f97316]/10 border-[#f97316]/30',
     textClass: 'text-[#f97316]',
   },
   idle: {
-    label: 'arrêtée',
+    label: t('arrêtée'),
     dotClass: 'bg-[#71717a]',
     badgeBg: 'bg-zinc-800/70 border-zinc-700/60',
     textClass: 'text-zinc-400',
   },
   error: {
-    label: 'erreur',
+    label: t('erreur'),
     dotClass: 'bg-[#ef4444] shadow-[0_0_8px_#ef4444]',
     badgeBg: 'bg-[#ef4444]/10 border-[#ef4444]/30',
     textClass: 'text-[#ef4444]',
   },
 };
 
-const formatTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} k` : String(n));
+const formatTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString(LANG, { maximumFractionDigits: 1 })} k` : String(n));
 
 export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   const nodeData = data as unknown as ConsoleNodeData;
@@ -156,6 +157,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       folder,
       sessionId: commandType === 'claude' ? sessionRef.current.id : undefined,
       resume: resumeRef.current,
+      lang: LANG,
       cols: xtermRef.current?.cols || 80,
       rows: xtermRef.current?.rows || 24,
     };
@@ -195,7 +197,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
         if (!nodeDataRef.current.started) return 'stopped';
         const screen = readTerminalText('screen');
         if (BLOCKING_DIALOG_RE.test(screen)) {
-          setAttention('Action requise dans la console (question de la CLI) — réponds-y pour que la mission parte.');
+          setAttention(t('Action requise dans la console (question de la CLI) — réponds-y pour que la mission parte.'));
           if (Date.now() - startedAt > 15 * 60_000) return 'blocked';
         } else {
           setAttention(undefined);
@@ -204,7 +206,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           // Busy for too long: send anyway, CLIs queue messages typed while they work.
           // Exception: Ollama downloading its model on first launch (can take a long time) — keep waiting.
           const downloading = MODEL_DOWNLOAD_RE.test(screen);
-          if (downloading) setAttention('Ollama télécharge le modèle (premier lancement) — la mission partira ensuite.');
+          if (downloading) setAttention(t('Ollama télécharge le modèle (premier lancement) — la mission partira ensuite.'));
           if (!downloading && Date.now() - startedAt > 3 * 60_000) return 'ready';
           if (Date.now() - startedAt > 45 * 60_000) return 'ready';
         }
@@ -246,7 +248,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       teamId: nodeDataRef.current.teamId,
       text: isRealAnswer
         ? reply
-        : `La session IA s'est arrêtée avant de fournir une réponse (code ${exitCode ?? 'inconnu'}).`,
+        : t('La session IA s\'est arrêtée avant de fournir une réponse (code {0}).', exitCode ?? 'inconnu'),
       timestamp: new Date().toLocaleTimeString(),
     });
   };
@@ -275,7 +277,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           }
           // Reuse a live CLI session, or recreate it if a one-shot CLI exited after its previous reply.
           const session = await window.agentCanvasAPI.spawnPty(id, buildSpawnOptions());
-          if (!session.ok) throw new Error(session.error || 'Impossible de démarrer la console.');
+          if (!session.ok) throw new Error(tError(session.error) || t('Impossible de démarrer la console.'));
           if (!session.reused) {
             // Give the shell a moment to launch the CLI before checking whether it is ready.
             await sleep(1200);
@@ -287,16 +289,16 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           const installStartedAt = Date.now();
           while ((await window.agentCanvasAPI.getPtyState?.(id))?.installing) {
             if (!nodeDataRef.current.started) return;
-            setAttention("Installation d'Ollama en cours dans la console — la mission partira dès que l'IA sera prête.");
+            setAttention(t('Installation d\'Ollama en cours dans la console — la mission partira dès que l\'IA sera prête.'));
             if (Date.now() - installStartedAt > 30 * 60_000) {
-              throw new Error("l'installation d'Ollama n'est pas terminée après 30 minutes.");
+              throw new Error(t('l\'installation d\'Ollama n\'est pas terminée après 30 minutes.'));
             }
             await sleep(1000);
           }
           const readiness = await waitForCliReady();
           if (readiness === 'stopped') return;
           if (readiness === 'blocked') {
-            throw new Error("la CLI attend toujours une réponse dans la console (question de confiance / connexion).");
+            throw new Error(t('la CLI attend toujours une réponse dans la console (question de confiance / connexion).'));
           }
           // Safety: if the AI CLI has exited (or is not installed), the console is back on PowerShell/bash.
           // Typing the mission there would run it as a system command, so it is never sent.
@@ -304,7 +306,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             const state = await window.agentCanvasAPI.getPtyState?.(id);
             if (state?.atShellPrompt) {
               throw new Error(
-                "l'IA n'est pas lancée dans cette console (elle s'est fermée ou n'est pas installée) : la console est revenue au terminal système, rien n'y a été tapé."
+                t('l\'IA n\'est pas lancée dans cette console (elle s\'est fermée ou n\'est pas installée) : la console est revenue au terminal système, rien n\'y a été tapé.')
               );
             }
           }
@@ -320,7 +322,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           // Checked again before Enter: the CLI may have closed while the text was being typed.
           if (selectedCmdRef.current !== 'shell' && (await window.agentCanvasAPI.getPtyState?.(id))?.atShellPrompt) {
             window.agentCanvasAPI.writePty(id, '\x03');
-            throw new Error("l'IA s'est fermée pendant l'envoi : la mission a été annulée.");
+            throw new Error(t('l\'IA s\'est fermée pendant l\'envoi : la mission a été annulée.'));
           }
           // Taken before Enter: an answer printed in the same millisecond must still count as newer.
           sentAtRef.current = Date.now() - 1;
@@ -331,7 +333,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           const message = err instanceof Error ? err.message : String(err);
           nodeDataRef.current.onUpdateNode?.(id, { status: 'error' });
           // Shown in the console only: a launch failure must never be relayed to teammates as an "answer".
-          xtermRef.current?.writeln(`\r\n\x1b[31m[Mission non envoyée] ${message}\x1b[0m`);
+          xtermRef.current?.writeln(t('\r\n\u001b[31m[Mission non envoyée] {0}\u001b[0m', message));
         }
       }
 
@@ -437,12 +439,12 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
         })
         .then((res) => {
           if (!res.ok) {
-            term.writeln(`\x1b[31m${res.error || 'Impossible de démarrer la console.'}\x1b[0m`);
+            term.writeln(`\x1b[31m${tError(res.error) || t('Impossible de démarrer la console.')}\x1b[0m`);
             nodeDataRef.current.onUpdateNode?.(id, { status: 'error' });
           }
         })
         .catch((err) => {
-          term.writeln(`\x1b[31m[Erreur lancement PTY]: ${String(err)}\x1b[0m`);
+          term.writeln(t('\u001b[31m[Erreur lancement PTY]: {0}\u001b[0m', String(err)));
         });
 
       const inputDisposable = term.onData((input) => {
@@ -511,7 +513,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
         const screen = readTerminalText('screen');
         if (WORKING_RE.test(screen)) return;
         if (BLOCKING_DIALOG_RE.test(screen)) {
-          setAttention("Action requise dans la console — l'IA attend ta réponse.");
+          setAttention(t('Action requise dans la console — l\'IA attend ta réponse.'));
           return;
         }
         if (!lastSentPromptRef.current) {
@@ -527,7 +529,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       const unsubExit = api.onPtyExit((payload) => {
         if (payload.id === id) {
           term.writeln(
-            `\r\n\x1b[90m[Processus terminé avec le code ${payload.exitCode ?? 0}]\x1b[0m`
+            t('\r\n\u001b[90m[Processus terminé avec le code {0}]\u001b[0m', payload.exitCode ?? 0)
           );
           finishPtyTurn('exit', payload.exitCode);
         }
@@ -554,8 +556,8 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       };
     }
     // In a browser there is no terminal: the page only shows what the app looks like.
-    term.writeln("Les IA tournent dans l'application installée, pas dans le navigateur.");
-    term.writeln(`Télécharge-la ici : ${REPO_URL}/releases/latest`);
+    term.writeln(t('Les IA tournent dans l\'application installée, pas dans le navigateur.'));
+    term.writeln(t('Télécharge-la ici : {0}/releases/latest', REPO_URL));
     return () => {
       term.dispose();
       xtermRef.current = null;
@@ -701,7 +703,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           {/* Status Indicator Dot */}
           <span
             className={`w-2.5 h-2.5 rounded-full shrink-0 transition-all duration-300 ${statusInfo.dotClass}`}
-            title={`Statut : ${statusInfo.label}`}
+            title={t('Statut : {0}', statusInfo.label)}
           />
 
           {/* Console Name or Inline Rename Input */}
@@ -724,7 +726,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               <button
                 onClick={handleCommitRename}
                 className="p-1 text-emerald-400 hover:bg-zinc-800 rounded"
-                title="Valider"
+                title={t('Valider')}
               >
                 <Check className="w-3.5 h-3.5" />
               </button>
@@ -733,7 +735,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             <div
               onDoubleClick={() => setIsRenaming(true)}
               className="font-medium text-sm text-zinc-100 truncate"
-              title="Double-cliquer pour renommer"
+              title={t('Double-cliquer pour renommer')}
             >
               {nodeData.label}
             </div>
@@ -748,7 +750,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <span
             className={`px-2 py-0.5 text-[11px] font-medium rounded-full border shrink-0 ${statusInfo.badgeBg} ${statusInfo.textClass}`}
           >
-            {nodeData.paused ? 'en pause' : statusInfo.label}
+            {nodeData.paused ? t('en pause') : statusInfo.label}
           </span>
         </div>
 
@@ -758,10 +760,10 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             <button
               onClick={() => handleStart(selectedCmd)}
               className="flex items-center gap-1.5 px-2.5 py-1 mr-0.5 rounded-lg bg-[#ff6a3d] hover:bg-[#ff7b52] text-white text-xs font-medium transition-colors"
-              title={`Démarrer ${selectedCmd}`}
+              title={t('Démarrer {0}', selectedCmd)}
             >
               <Play className="w-3 h-3 fill-current" />
-              <span>{canResume ? 'Nouvelle' : 'Démarrer'}</span>
+              <span>{canResume ? t('Nouvelle') : t('Démarrer')}</span>
             </button>
           ) : (
             <>
@@ -772,7 +774,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                     ? 'bg-[#ff6a3d]/20 text-[#ff6a3d]'
                     : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70'
                 }`}
-                title={nodeData.paused ? 'Reprendre le flux' : 'Mettre en pause'}
+                title={nodeData.paused ? t('Reprendre le flux') : t('Mettre en pause')}
               >
                 {nodeData.paused ? (
                   <Play className="w-3.5 h-3.5" />
@@ -784,7 +786,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               <button
                 onClick={handleRestart}
                 className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-                title="Arrêter / Changer de modèle IA"
+                title={t('Arrêter / Changer de modèle IA')}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -813,7 +815,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                     );
                   }}
                   className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-                  title="Transmettre la dernière réponse de cette IA à ses coéquipiers dans la Team"
+                  title={t('Transmettre la dernière réponse de cette IA à ses coéquipiers dans la Team')}
                 >
                   <Share2 className="w-3.5 h-3.5" />
                 </button>
@@ -836,7 +838,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               )
             }
             className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-            title={`Aide, commandes et exemples pour ${activeOptionMeta.label}`}
+            title={t('Aide, commandes et exemples pour {0}', activeOptionMeta.label)}
           >
             <HelpCircle className="w-3.5 h-3.5" />
           </button>
@@ -845,7 +847,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             type="button"
             onClick={() => nodeData.onResizeNode?.(id, 'toggle-max')}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-            title="Agrandir ou remettre à la taille normale"
+            title={t('Agrandir ou remettre à la taille normale')}
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
@@ -853,7 +855,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <button
             onClick={() => setIsRenaming(true)}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-            title="Renommer la console"
+            title={t('Renommer la console')}
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -861,7 +863,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           <button
             onClick={() => nodeData.onCloseNode?.(id)}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-            title="Fermer la console"
+            title={t('Fermer la console')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -883,9 +885,9 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           {usage && usage.messages > 0 && (
             <span
               className="shrink-0 text-zinc-400 tabular-nums"
-              title={`Lu dans les fichiers de Claude Code : ${usage.messages} messages, ${usage.cached.toLocaleString('fr-FR')} tokens relus depuis le cache`}
+              title={t('Lu dans les fichiers de Claude Code : {0} messages, {1} tokens relus depuis le cache', usage.messages, usage.cached.toLocaleString(LANG))}
             >
-              {formatTokens(usage.input)} envoyés · {formatTokens(usage.output)} reçus
+              {formatTokens(usage.input)} {t('envoyés ·')} {formatTokens(usage.output)} {t('reçus')}
             </span>
           )}
         </div>
@@ -906,7 +908,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                     : 'bg-[#1c1a22] text-zinc-400 hover:text-zinc-200 border border-[#2d2a37]'
                 }`}
               >
-                Tous ({COMMAND_OPTIONS.length})
+                {t('Tous (')}{COMMAND_OPTIONS.length})
               </button>
               <button
                 type="button"
@@ -917,7 +919,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                     : 'bg-[#1c1a22] text-amber-300/80 hover:text-amber-200 border border-[#2d2a37]'
                 }`}
               >
-                Avec abonnement
+                {t('Avec abonnement')}
               </button>
               <button
                 type="button"
@@ -928,14 +930,14 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                     : 'bg-[#1c1a22] text-emerald-400/80 hover:text-emerald-300 border border-[#2d2a37]'
                 }`}
               >
-                Gratuit, sur ton PC
+                {t('Gratuit, sur ton PC')}
               </button>
             </div>
 
             {nodeData.restoredFromDisk && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-zinc-800/80 border border-zinc-700/70 text-[10px] text-zinc-300 shrink-0">
                 <ShieldCheck className="w-3 h-3 text-[#ff6a3d]" />
-                Prêt
+                {t('Prêt')}
               </span>
             )}
           </div>
@@ -992,7 +994,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           {selectedCmd === 'agy' && (
             <div className="flex items-center gap-1 flex-wrap py-1 mt-1">
               <span className="text-[9px] font-semibold uppercase text-amber-300 shrink-0 mr-0.5">
-                Modèle Agy :
+                {t('Modèle Agy :')}
               </span>
               {AGY_MODELS.map((m) => {
                 const cmdStr = `agy --model ${m.id}`;
@@ -1044,7 +1046,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               className="px-2 py-0.5 rounded bg-[#14121a]/80 hover:bg-[#14121a] text-zinc-100 border border-white/15 text-[9px] font-semibold shrink-0 flex items-center gap-1"
             >
               <HelpCircle className="w-2.5 h-2.5 text-[#ff6a3d]" />
-              <span>Commandes & Aide</span>
+              <span>{t('Commandes & Aide')}</span>
             </button>
           </div>
 
@@ -1057,7 +1059,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                 setCustomCmd(e.target.value);
                 nodeData.onUpdateNode?.(id, { customCommand: e.target.value });
               }}
-              placeholder={`Commande libre (défaut: ${activeOptionMeta.subtitle})`}
+              placeholder={t('Commande libre (défaut: {0})', activeOptionMeta.subtitle)}
               className="flex-1 bg-[#14121a] border border-[#2d2a37] focus:border-[#ff6a3d] rounded-lg px-2.5 py-1 text-[11px] font-mono text-zinc-200 placeholder:text-zinc-500 focus:outline-none"
             />
             {canResume && (
@@ -1065,10 +1067,10 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
                 type="button"
                 onClick={() => handleStart(selectedCmd, true)}
                 className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#24212c] hover:bg-[#2d2a37] text-zinc-100 border border-[#2d2a37] font-medium text-xs shrink-0"
-                title="Continuer la dernière conversation de cette IA dans ce projet"
+                title={t('Continuer la dernière conversation de cette IA dans ce projet')}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reprendre</span>
+                <span>{t('Reprendre')}</span>
               </button>
             )}
             <button
@@ -1077,7 +1079,7 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] text-white font-medium text-xs shadow-[0_0_20px_-3px_rgba(255,106,61,0.55)] transition-all cursor-pointer shrink-0"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
-              <span>{canResume ? 'Nouvelle conversation' : 'Démarrer'}</span>
+              <span>{canResume ? t('Nouvelle conversation') : t('Démarrer')}</span>
             </button>
           </div>
         </div>
@@ -1092,13 +1094,13 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
               <div className="px-4 py-2 rounded-xl bg-[#1c1a22] border border-[#ff6a3d]/50 flex items-center gap-2.5 shadow-lg">
                 <span className="w-2 h-2 rounded-full bg-[#f97316] animate-pulse" />
                 <span className="text-xs font-medium text-zinc-200">
-                  Terminal en pause
+                  {t('Terminal en pause')}
                 </span>
                 <button
                   onClick={handleTogglePause}
                   className="ml-2 px-2.5 py-1 rounded-lg bg-[#ff6a3d] text-white text-xs font-medium hover:bg-[#ff7b52]"
                 >
-                  Reprendre
+                  {t('Reprendre')}
                 </button>
               </div>
             </div>

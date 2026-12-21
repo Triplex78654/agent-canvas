@@ -61,18 +61,19 @@ pub fn locate(binary: &str, path: &str) -> Option<PathBuf> {
 /// Printed by the shell as soon as the AI ends. Recognising the shell prompt is not enough: with a customised
 /// prompt, a closed AI went unnoticed and the next mission would have been run as system commands.
 /// Assembled at run time, so the echo of the typed command never matches.
-pub const EXIT_MARKER: &str = "[Agent Canvas] Retour au terminal";
+pub const EXIT_MARKER: &str = "[Agent Canvas] Terminal";
 
 pub fn with_exit_marker(command: &str, windows: bool) -> String {
     if windows {
-        format!(r#"try {{ {command} }} finally {{ [Console]::WriteLine("[Agent Canvas] Retour " + "au terminal") }}"#)
+        format!(r#"try {{ {command} }} finally {{ [Console]::WriteLine("[Agent Canvas] Term" + "inal") }}"#)
     } else {
-        format!(r#"{command}; printf "\n[Agent Canvas] Retour %s\n" "au terminal""#)
+        format!(r#"{command}; printf "\n[Agent Canvas] Term%s\n" "inal""#)
     }
 }
 
 /// Printed once an automatic install is over (also assembled at run time by the shell).
-pub const INSTALL_FINISHED: [&str; 2] = ["Ollama est installé", "Installation d'Ollama impossible"];
+pub const INSTALL_FINISHED: [&str; 4] =
+    ["Ollama est installé", "Installation d'Ollama impossible", "Ollama is installed", "Ollama could not be installed"];
 
 fn ollama_line(run: &str, windows: bool) -> String {
     if windows {
@@ -119,6 +120,25 @@ pub fn startup_line(id: &str, custom: &str, session: Option<&str>, windows: bool
     })
 }
 
+/// What the app itself prints in the console, in English.
+const CONSOLE_EN: &[(&str, &str)] = &[
+    ("Ollama n''est pas encore installé : installation automatique (gratuit, officiel)", "Ollama is not installed yet: installing it now (free, official)"),
+    ("Ollama n'est pas encore installé : installation automatique (gratuit, officiel)", "Ollama is not installed yet: installing it now (free, official)"),
+    ("Ollama est ", "Ollama is "),
+    ("installé. Le modèle se télécharge (quelques Go)", "installed. The model is downloading (a few GB)"),
+    ("Installation d''Ollama ", "Ollama could not be "),
+    ("Installation d'Ollama ", "Ollama could not be "),
+    ("impossible ici. Installe-le depuis https://ollama.com/download puis relance la console.", "installed here. Install it from https://ollama.com/download, then restart the console."),
+    (" : pas encore installé.", " is not installed yet."),
+    ("Pour l''installer : ", "To install it: "),
+    ("Installation : ", "To install it: "),
+    ("(clé API requise)", "(API key needed)"),
+];
+
+pub fn in_english(line: String) -> String {
+    CONSOLE_EN.iter().fold(line, |l, (fr, en)| l.replace(fr, en))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,6 +151,9 @@ mod tests {
                 assert!(!line.contains(EXIT_MARKER));
                 assert!(INSTALL_FINISHED.iter().all(|m| !line.contains(m)), "{line}");
                 assert!(!line.contains('\n'));
+                let english = in_english(line);
+                assert!(INSTALL_FINISHED.iter().all(|m| !english.contains(m)), "{english}");
+                assert!(!english.contains("nstallé"), "{english}");
             }
         }
         assert_eq!(startup_line("claude", "  claude --resume ", None, true).unwrap(), "claude --resume");

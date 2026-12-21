@@ -1,27 +1,28 @@
+import { t, tError } from '../i18n';
 import type { AppUpdateState } from '../types';
 
 /** Text of the top-bar update button for each auto-update state. Pure (tested). */
 export function updateButtonLabel(update: AppUpdateState | null, version: string): string {
-  if (!update) return 'Mises à jour';
+  if (!update) return t('Mises à jour');
   switch (update.state) {
     case 'checking':
-      return 'Recherche…';
+      return t('Recherche…');
     case 'up-to-date':
-      return `À jour ✓${version ? ` (v${version})` : ''}`;
+      return t('À jour ✓{0}', version ? ` (v${version})` : '');
     case 'downloading':
-      return `Téléchargement ${update.percent ?? 0} %`;
+      return t('Téléchargement {0} %', update.percent ?? 0);
     case 'ready':
-      return `v${update.version || ''} prête · Redémarrer`;
+      return t('v{0} prête · Redémarrer', update.version || '');
     case 'unavailable':
-      return 'Mode développement';
+      return update.message ? t('Mises à jour') : t('Mode développement');
     default:
-      return 'Erreur de mise à jour';
+      return t('Erreur de mise à jour');
   }
 }
 
 /** Tooltip of the update button. */
 export function updateButtonTitle(update: AppUpdateState | null, version: string): string {
-  if (update?.message) return update.message;
-  if (update?.state === 'ready') return 'Redémarrer Agent Canvas pour installer la nouvelle version';
-  return `Version installée : ${version || '?'} · cliquer pour rechercher une mise à jour`;
+  if (update?.message) return tError(update.message)!;
+  if (update?.state === 'ready') return t('Redémarrer Agent Canvas pour installer la nouvelle version');
+  return t('Version installée : {0} · cliquer pour rechercher une mise à jour', version || '?');
 }

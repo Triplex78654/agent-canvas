@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import {
   HelpCircle,
@@ -84,16 +85,16 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-zinc-100">
-                  Guide des IA & Commandes Terminal
+                  {t('Guide des IA & Commandes Terminal')}
                 </h2>
                 {targetConsoleLabel && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#ff6a3d]/20 text-[#ff6a3d] border border-[#ff6a3d]/40">
-                    Console ciblée : {targetConsoleLabel}
+                    {t('Console ciblée :')} {targetConsoleLabel}
                   </span>
                 )}
               </div>
               <p className="text-[11px] text-zinc-400">
-                Clique sur une IA à gauche pour voir à quoi elle sert, comment la débloquer gratuitement et quelles commandes taper.
+                {t('Clique sur une IA à gauche pour voir à quoi elle sert, comment la débloquer gratuitement et quelles commandes taper.')}
               </p>
             </div>
           </div>
@@ -107,7 +108,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
               }}
               className="px-2.5 py-1.5 rounded-xl bg-[#14121a] hover:bg-zinc-800 text-amber-300 border border-amber-500/30 text-xs font-medium transition-colors"
             >
-              Lancer le Tuto Interactif
+              {t('Lancer le Tuto Interactif')}
             </button>
             <button
               type="button"
@@ -124,7 +125,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
           {/* Left Sidebar: All AI Agents */}
           <div className="w-64 bg-[#16141c] border-r border-[#2d2a37] p-2.5 overflow-y-auto space-y-1 shrink-0">
             <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              Choisir une IA ({COMMAND_OPTIONS.length})
+              {t('Choisir une IA (')}{COMMAND_OPTIONS.length})
             </div>
             {COMMAND_OPTIONS.map((item) => {
               const active = item.id === selectedAgent;
@@ -187,7 +188,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                         {guide.name}
                       </h3>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                        Niveau : {guide.difficulty}
+                        {t('Niveau :')} {guide.difficulty}
                       </span>
                     </div>
                     <p className="text-xs text-[#ff6a3d] font-medium">
@@ -205,7 +206,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ff6a3d]/15 hover:bg-[#ff6a3d] text-[#ff6a3d] hover:text-white border border-[#ff6a3d]/40 text-xs font-medium transition-colors"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      <span>{guide.freeKeyLabel || 'Obtenir une clé'}</span>
+                      <span>{guide.freeKeyLabel || t('Obtenir une clé')}</span>
                     </a>
                   )}
                 </div>
@@ -218,7 +219,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
               {/* Best for pills */}
               <div className="flex items-center gap-1.5 flex-wrap pt-1">
                 <span className="text-[10px] font-semibold uppercase text-zinc-400 mr-1">
-                  Idéal pour :
+                  {t('Idéal pour :')}
                 </span>
                 {guide.bestFor.map((bf, i) => (
                   <span
@@ -231,12 +232,12 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
               </div>
 
               <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-200">
-                <strong>Tarif / Accès :</strong> {guide.costSummary}
+                <strong>{t('Tarif / Accès :')}</strong> {guide.costSummary}
               </div>
             </div>
 
             <div className="p-3.5 rounded-2xl bg-[#14121a] border border-[#2d2a37] space-y-2">
-              <h4 className="text-xs font-semibold text-zinc-100">Pour commencer</h4>
+              <h4 className="text-xs font-semibold text-zinc-100">{t('Pour commencer')}</h4>
               <ol className="space-y-1.5 text-[12px] text-zinc-300 list-decimal list-inside">
                 {guide.desktopSetupSteps.map((step, idx) => (
                   <li key={idx} className="leading-relaxed">
@@ -251,11 +252,11 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
                   <Terminal className="w-4 h-4 text-[#ff6a3d]" />
-                  <span>Commandes à taper dans cette console ({guide.name})</span>
+                  <span>{t('Commandes à taper dans cette console (')}{guide.name})</span>
                 </h4>
                 {sentNotice && (
                   <span className="text-xs text-emerald-400 font-medium">
-                    ✓ Commande envoyée : {sentNotice}
+                    {t('✓ Commande envoyée :')} {sentNotice}
                   </span>
                 )}
               </div>
@@ -284,17 +285,17 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                             type="button"
                             onClick={() => handleInjectCommand(cmd.command)}
                             className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#ff6a3d] hover:bg-[#ff7b52] text-white text-[10px] font-medium transition-colors"
-                            title="Envoyer directement cette commande dans la console"
+                            title={t('Envoyer directement cette commande dans la console')}
                           >
                             <Play className="w-2.5 h-2.5 fill-current" />
-                            <span>Lancer</span>
+                            <span>{t('Lancer')}</span>
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => handleCopy(cmd.command)}
                           className="p-1.5 rounded-lg bg-[#1c1a22] hover:bg-zinc-800 text-zinc-300 border border-[#2d2a37]"
-                          title="Copier la commande"
+                          title={t('Copier la commande')}
                         >
                           {copiedText === cmd.command ? (
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -313,7 +314,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
             <div className="space-y-2.5">
               <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-400" />
-                <span>Exemples de questions prêtes à tester en 1 clic</span>
+                <span>{t('Exemples de questions prêtes à tester en 1 clic')}</span>
               </h4>
               <div className="grid grid-cols-1 gap-2">
                 {guide.starterPrompts.map((ex, idx) => (
@@ -338,7 +339,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] text-white text-xs font-medium transition-colors"
                         >
                           <Zap className="w-3.5 h-3.5" />
-                          <span>Tester dans la console</span>
+                          <span>{t('Tester dans la console')}</span>
                         </button>
                       ) : (
                         <button
@@ -349,12 +350,12 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                           {copiedText === ex.prompt ? (
                             <>
                               <Check className="w-3.5 h-3.5 text-emerald-400" />
-                              <span>Copié !</span>
+                              <span>{t('Copié !')}</span>
                             </>
                           ) : (
                             <>
                               <Copy className="w-3.5 h-3.5" />
-                              <span>Copier la question</span>
+                              <span>{t('Copier la question')}</span>
                             </>
                           )}
                         </button>
@@ -370,7 +371,7 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
               <div className="space-y-1">
                 <div className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
                   <AlertCircle className="w-4 h-4 text-amber-400" />
-                  <span>Astuce Dépannage ({guide.name})</span>
+                  <span>{t('Astuce Dépannage (')}{guide.name})</span>
                 </div>
                 {guide.troubleshooting.map((tip, i) => (
                   <p key={i} className="text-[11px] text-zinc-400">
@@ -383,12 +384,12 @@ export const AiHelpModal: React.FC<AiHelpModalProps> = ({
                 type="button"
                 onClick={() => {
                   onClose();
-                  onOpenSupport(`Problème avec l'IA ${guide.name} (${selectedAgent})`);
+                  onOpenSupport(t('Problème avec l\'IA {0} ({1})', guide.name, selectedAgent));
                 }}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-semibold shrink-0 transition-colors"
               >
                 <LifeBuoy className="w-4 h-4" />
-                <span>Ça bloque ? Signaler le problème</span>
+                <span>{t('Ça bloque ? Signaler le problème')}</span>
               </button>
             </div>
           </div>

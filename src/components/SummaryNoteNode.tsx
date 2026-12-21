@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React, { useState } from 'react';
 import { Handle, NodeProps, NodeResizer, Position } from '@xyflow/react';
 import {
@@ -26,18 +27,14 @@ export const SummaryNoteNode: React.FC<NodeProps> = ({ id, data, selected }) => 
   const [isHovered, setIsHovered] = useState(false);
 
   const handleCopy = () => {
-    const fullText = `# ${note.title || 'Synthèse de Mission'}\n\n**Mission :** ${note.brief}\n**Équipe :** ${
-      note.teamLabel || 'Team'
-    }\n**Date :** ${note.createdAt}\n\n---\n\n${note.content}`;
+    const fullText = t('# {0}\n\n**Mission :** {1}\n**Équipe :** {2}\n**Date :** {3}\n\n---\n\n{4}', note.title || t('Synthèse de Mission'), note.brief, note.teamLabel || 'Team', note.createdAt, note.content);
     navigator.clipboard.writeText(fullText);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleDownload = () => {
-    const fullText = `# ${note.title || 'Synthèse de Mission'}\n\n**Mission :** ${note.brief}\n**Équipe :** ${
-      note.teamLabel || 'Team'
-    }\n**Date :** ${note.createdAt}\n\n---\n\n${note.content}`;
+    const fullText = t('# {0}\n\n**Mission :** {1}\n**Équipe :** {2}\n**Date :** {3}\n\n---\n\n{4}', note.title || t('Synthèse de Mission'), note.brief, note.teamLabel || 'Team', note.createdAt, note.content);
     const blob = new Blob([fullText], { type: 'text/markdown;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -45,7 +42,7 @@ export const SummaryNoteNode: React.FC<NodeProps> = ({ id, data, selected }) => 
     const safeLabel = (note.teamLabel || 'team')
       .replace(/[/\\?%*:|"<>]/g, '-')
       .replace(/\s+/g, '_');
-    link.download = `synthese-${safeLabel}-${Date.now()}.md`;
+    link.download = t('synthese-{0}-{1}.md', safeLabel, Date.now());
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -83,7 +80,7 @@ export const SummaryNoteNode: React.FC<NodeProps> = ({ id, data, selected }) => 
           </div>
           <div>
             <h4 className="font-bold text-xs text-zinc-100 flex items-center gap-1.5">
-              <span>{note.title || 'Synthèse de Mission'}</span>
+              <span>{note.title || t('Synthèse de Mission')}</span>
               <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
                 MD
               </span>
@@ -95,21 +92,21 @@ export const SummaryNoteNode: React.FC<NodeProps> = ({ id, data, selected }) => 
           <button
             onClick={handleCopy}
             className="p-1 rounded text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-            title="Copier le Markdown"
+            title={t('Copier le Markdown')}
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           </button>
           <button
             onClick={handleDownload}
             className="p-1 rounded text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-            title="Télécharger en .md"
+            title={t('Télécharger en .md')}
           >
             <Download className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => note.onDeleteNote?.(id)}
             className="p-1 rounded text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-            title="Supprimer la note"
+            title={t('Supprimer la note')}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -124,7 +121,7 @@ export const SummaryNoteNode: React.FC<NodeProps> = ({ id, data, selected }) => 
         </span>
         <span className="flex items-center gap-1 text-zinc-500">
           <Calendar className="w-3 h-3" />
-          <span>{note.createdAt || 'Récemment'}</span>
+          <span>{note.createdAt || t('Récemment')}</span>
         </span>
       </div>
 
@@ -133,14 +130,14 @@ export const SummaryNoteNode: React.FC<NodeProps> = ({ id, data, selected }) => 
         {note.brief && (
           <div className="p-2.5 rounded-xl bg-[#14121a] border border-[#2d2a37] text-zinc-300">
             <span className="font-semibold text-zinc-400 block text-[10px] uppercase tracking-wider mb-0.5">
-              Mission initiale :
+              {t('Mission initiale :')}
             </span>
             "{note.brief}"
           </div>
         )}
 
         <div className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-zinc-300 select-text">
-          {note.content || 'Aucune synthèse disponible.'}
+          {note.content || t('Aucune synthèse disponible.')}
         </div>
       </div>
     </div>

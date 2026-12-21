@@ -10,7 +10,7 @@ An infinite canvas to run **several command-line AIs at the same time** (Claude 
 
 ![Choosing the match mode and writing one mission for two AIs](docs/demo.gif)
 
-> The interface is currently in French. An English version is the most useful thing you could help with: see [CONTRIBUTING](CONTRIBUTING.md).
+The interface is in **English and French** (menu **More > Language**), and follows your system at first launch.
 
 ## What it does
 
@@ -35,13 +35,21 @@ An infinite canvas to run **several command-line AIs at the same time** (Claude 
 
 Agent Canvas contains **no AI** and gives no free access to any: it drives the tools already installed on your PC, with **your** accounts and quotas.
 
-## Install (Windows)
+## Install
 
-1. Download `Agent-Canvas-Setup-x.y.z.exe` from the [latest release](https://github.com/Triplex78654/agent-canvas/releases/latest).
-2. Run it. The app is not code-signed, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**.
-3. On first launch, the **Mes IA** (My AIs) screen shows which AIs are installed and how to add the others.
+Everything is in the [latest release](https://github.com/Triplex78654/agent-canvas/releases/latest). The app is not code-signed, so each system may warn you the first time.
 
-Updates are downloaded inside the app.
+| System | File | First launch |
+|---|---|---|
+| Windows | `Agent-Canvas-Setup-x.y.z.exe` | "Windows protected your PC": click **More info**, then **Run anyway** |
+| macOS (new) | `…-mac-arm64.dmg` (Apple chip) or `…-mac-x64.dmg` (Intel) | If macOS blocks it: **System Settings > Privacy & Security > Open Anyway** |
+| Linux (new) | `….AppImage` or `….deb` | AppImage: make the file executable, then run it |
+
+The Mac and Linux versions pass automatic tests but have not been used much by real people yet: [tell us what breaks](https://github.com/Triplex78654/agent-canvas/issues).
+
+On first launch, a screen shows which AIs are installed and how to add the others.
+
+Updates are downloaded inside the app on Windows and with the Linux AppImage. On a Mac, download the new version by hand.
 
 ### Install at least one AI
 
@@ -56,8 +64,8 @@ The `npm` commands need [Node.js](https://nodejs.org) LTS.
 
 ## First mission
 
-1. Click **Projet** and choose your project folder.
-2. Create two consoles (**Nouvelle console**), choose an AI for each, select both and click **Grouper**.
+1. Click **Project** and choose your project folder.
+2. Create two consoles (**New console**), choose an AI for each, select both and click **Group**.
 3. In the orchestrator, choose a mode, write your mission and start it.
 4. In a new folder, some AIs first ask whether you trust it. Answer in the console and the mission continues.
 
@@ -81,7 +89,7 @@ npm run dev        # Vite + Electron
 npm run build      # type check + interface build
 npm test           # unit tests
 npm run test:desktop  # drives the real app
-npm run dist:win   # Windows installer in release/
+npm run dist:win   # installer in release/ (also dist:linux, dist:mac)
 ```
 
 ### Rust version (preview)

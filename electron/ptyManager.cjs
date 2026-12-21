@@ -149,7 +149,7 @@ const AGENT_CLI_SPECS = {
  * Messages printed once an automatic install is over. They are assembled at run time by the shell
  * (string concatenation) so the echo of the typed command never matches them.
  */
-const INSTALL_FINISHED_RE = /Ollama est install[ée]|Installation d'Ollama impossible/;
+const INSTALL_FINISHED_RE = /Ollama est install[ée]|Installation d'Ollama impossible|Ollama is installed|Ollama could not be installed/;
 
 /**
  * Ollama (free, local) is installed automatically when a console needs it and it is missing:
@@ -186,12 +186,12 @@ function buildOllamaInstallCommand(runCmd, isWin, platform) {
  * customised prompt (Oh My Posh, Starship…) an exited CLI went unnoticed and the next mission would have been
  * run as system commands. Assembled at run time, so the echo of the typed command never matches.
  */
-const CLI_EXITED_RE = /\[Agent Canvas\] Retour au terminal/;
+const CLI_EXITED_RE = /\[Agent Canvas\] Terminal/;
 
 function withExitMarker(command, isWin) {
   return isWin
-    ? `try { ${command} } finally { [Console]::WriteLine("[Agent Canvas] Retour " + "au terminal") }`
-    : `${command}; printf "\\n[Agent Canvas] Retour %s\\n" "au terminal"`;
+    ? `try { ${command} } finally { [Console]::WriteLine("[Agent Canvas] Term" + "inal") }`
+    : `${command}; printf "\\n[Agent Canvas] Term%s\\n" "inal"`;
 }
 
 /** Whether an executable is reachable through the given PATH (used to know if an install is about to run). */
@@ -214,6 +214,67 @@ function isBinaryOnPath(binary, pathValue) {
  * Builds a shell startup command that checks if the CLI tool is installed,
  * runs it if found, or displays a clean installation helper if missing.
  */
+/** What the app itself prints in the console, in English. */
+const CONSOLE_EN = [
+  [
+    "Ollama n'est pas encore installé : installation automatique en cours",
+    "Ollama is not installed yet: installing it now"
+  ],
+  [
+    "(gratuit, officiel, quelques minutes)",
+    "(free, official, a few minutes)"
+  ],
+  [
+    "(gratuit, officiel)",
+    "(free, official)"
+  ],
+  [
+    "Ollama est ",
+    "Ollama is "
+  ],
+  [
+    "installé. Premier lancement : le modèle se télécharge (quelques Go)",
+    "installed. First launch: the model is downloading (a few GB)"
+  ],
+  [
+    "Installation d'Ollama ",
+    "Ollama could not be "
+  ],
+  [
+    "impossible ici. Installe-le depuis https://ollama.com/download puis relance la console.",
+    "installed here. Install it from https://ollama.com/download, then restart the console."
+  ],
+  [
+    "L'outil '",
+    "The tool '"
+  ],
+  [
+    "' n'est pas encore installé sur cette machine.",
+    "' is not installed on this computer yet."
+  ],
+  [
+    "Commande d'installation gratuite : ",
+    "Install command: "
+  ],
+  [
+    "Outil '",
+    "Tool '"
+  ],
+  [
+    "' non détecté. Installation : ",
+    "' not found. Install: "
+  ],
+  [
+    "(clé API requise)",
+    "(API key needed)"
+  ],
+  [
+    "(Multi-modèles gratuits)",
+    "(many models)"
+  ]
+];
+const inLanguage = (line, lang) => (lang === 'en' && line ? CONSOLE_EN.reduce((l, [fr, en]) => l.replaceAll(fr, en), line) : line);
+
 function buildSmartStartupCommand(commandType, customCommand, session) {
   if (customCommand && customCommand.trim()) {
     return customCommand.trim();
@@ -284,7 +345,8 @@ class PtyManager {
     this.killSession(id);
 
     const { shell, args } = getDefaultShell();
-    const startupCmd = buildSmartStartupCommand(commandType, customCommand, options);
+    const ownCommand = Boolean(customCommand && customCommand.trim());
+    const startupCmd = inLanguage(buildSmartStartupCommand(commandType, customCommand, options), ownCommand ? 'fr' : options.lang);
 
     const home = os.homedir();
     const extraPaths =
@@ -421,8 +483,8 @@ class PtyManager {
     const banner =
       `\x1b[38;2;255;106;61m● Agent Canvas Terminal\x1b[0m \x1b[90m(${shell} · ${cwd})\x1b[0m\r\n` +
       (startupCmd
-        ? `\x1b[90m↳ Démarrage de l'agent :\x1b[0m \x1b[1;37m${commandType}\x1b[0m\r\n\r\n`
-        : `\x1b[90m↳ Shell interactif prêt.\x1b[0m\r\n\x1b[38;2;255;106;61m❯\x1b[0m `);
+        ? `\x1b[90m↳ Agent:\x1b[0m \x1b[1;37m${commandType}\x1b[0m\r\n\r\n`
+        : `\x1b[90m↳ Shell\x1b[0m\r\n\x1b[38;2;255;106;61m❯\x1b[0m `);
 
     setTimeout(() => {
       this.sendToRenderer('pty:data', { id, data: banner });

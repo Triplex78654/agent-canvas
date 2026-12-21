@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { AgentCanvasBridge, StorageLoadResult, StorageSaveResult } from '../types';
 
 /** True in the Rust (Tauri) version of the desktop app. */
@@ -42,7 +43,7 @@ export async function installTauriBridge() {
     pickFolder: () => invoke('pick_folder'),
     detectClis: () => invoke('detect_clis'),
     getAppInfo: async () => ({ version: env.version, packaged: true, platform: env.platform }),
-    checkUpdate: async () => ({ state: 'unavailable', message: "La version d'essai en Rust ne se met pas encore à jour toute seule." }),
+    checkUpdate: async () => ({ state: 'unavailable', message: t('La version d\'essai en Rust ne se met pas encore à jour toute seule.') }),
     onPtyData: on('pty:data'),
     onPtyStatus: on('pty:status'),
     onPtyPrompt: on('pty:prompt'),

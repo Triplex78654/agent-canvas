@@ -1,3 +1,4 @@
+import { t, LANG, changeLang } from './i18n';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
@@ -32,6 +33,7 @@ import {
   Cpu,
   Maximize2,
   Bell,
+  Languages,
 } from 'lucide-react';
 import { ConsoleNode, COMMAND_OPTIONS } from './components/ConsoleNode';
 import { TeamNode } from './components/TeamNode';
@@ -584,7 +586,7 @@ export default function App() {
             position: item.position,
             dragHandle: '.orchestrator-drag-handle',
             data: {
-              label: item.label || 'Orchestrateur',
+              label: item.label || t('Orchestrateur'),
               teamId: item.teamId,
               teamLabel: 'TEAM',
               members: [],
@@ -631,11 +633,11 @@ export default function App() {
             width: item.width || 460,
             height: item.height || 480,
             data: {
-              title: item.label || 'Synthèse de Mission',
-              brief: 'Mission archivée',
+              title: item.label || t('Synthèse de Mission'),
+              brief: t('Mission archivée'),
               teamLabel: 'TEAM',
               createdAt: new Date().toLocaleString(),
-              content: item.summaryContent || '# Synthèse de Mission\n\nTravaux enregistrés.',
+              content: item.summaryContent || t('# Synthèse de Mission\n\nTravaux enregistrés.'),
             },
           });
         } else if (item.type === 'workspaceNode') {
@@ -661,7 +663,7 @@ export default function App() {
             width: item.width || 380,
             height: Math.max(item.height || 460, 460),
             data: {
-              label: item.label || 'Pipeline Automatique',
+              label: item.label || t('Pipeline Automatique'),
               mode: 'interval',
               intervalMinutes: item.intervalMinutes || 5,
               // Safety: a scheduled pipeline never resumes on its own after a restart.
@@ -802,7 +804,7 @@ export default function App() {
           position: { x: Math.max(40, teamX - 380), y: teamY + 24 },
           dragHandle: '.orchestrator-drag-handle',
           data: {
-            label: `Orchestrateur ${teamNum}`,
+            label: t('Orchestrateur {0}', teamNum),
             teamId,
             teamLabel,
             members: [],
@@ -926,6 +928,9 @@ export default function App() {
 
       if (cancelled) return;
 
+      // 0,0,1 is React Flow's starting view, saved before the user ever moved the canvas.
+      const view = loadedState?.viewport;
+      const hasOwnView = Boolean(view && (view.x !== 0 || view.y !== 0 || view.zoom !== 1));
       if (loadedState?.presets) {
         setCustomPresets(loadedState.presets);
       }
@@ -943,8 +948,8 @@ export default function App() {
           Array.isArray(loadedState.edges) ? loadedState.edges : [],
           true
         );
-        if (loadedState.viewport && rfInstanceRef.current) {
-          rfInstanceRef.current.setViewport(loadedState.viewport, { duration: 0 });
+        if (view && hasOwnView && rfInstanceRef.current) {
+          rfInstanceRef.current.setViewport(view, { duration: 0 });
         }
       } else {
         // Initialize from first built-in preset (Squad Duo + Orchestrateur)
@@ -953,7 +958,7 @@ export default function App() {
       }
 
       // No saved view (first launch, reset): frame the cards once they are measured.
-      if (!loadedState?.viewport) setTimeout(() => rfInstanceRef.current?.fitView({ padding: FIT_PADDING, maxZoom: 1 }), 300);
+      if (!hasOwnView) setTimeout(() => rfInstanceRef.current?.fitView({ padding: FIT_PADDING, maxZoom: 1 }), 300);
       setIsLoaded(true);
     }
 
@@ -979,7 +984,7 @@ export default function App() {
         const reply = getLatestAgentReply(c.id);
         const replySnippet = reply?.text
           ? reply.text.slice(0, 320)
-          : 'Console initialisée et prête.';
+          : t('Console initialisée et prête.');
         memberSummaries.push(
           `### ${cd.label || 'Agent'} (${cd.commandType || 'claude'})\n${replySnippet}`
         );
@@ -992,13 +997,11 @@ export default function App() {
       );
       const brief =
         (orchNode?.data as unknown as OrchestratorNodeData)
-          ?.lastBroadcastPrompt || 'Mission d’équipe multi-agents';
+          ?.lastBroadcastPrompt || t('Mission d’équipe multi-agents');
 
-      const noteContent = `## Synthèse des Travaux de l'Équipe\n\n**Mission :** ${brief}\n\n${
-        memberSummaries.length > 0
+      const noteContent = t('## Synthèse des Travaux de l\'Équipe\n\n**Mission :** {0}\n\n{1}\n\n---\n*Note générée automatiquement par Agent Canvas Orchestrator.*', brief, memberSummaries.length > 0
           ? memberSummaries.join('\n\n')
-          : 'Aucun log disponible pour le moment.'
-      }\n\n---\n*Note générée automatiquement par Agent Canvas Orchestrator.*`;
+          : t('Aucun log disponible pour le moment.'));
 
       const id = `note-${Date.now()}`;
       const posX = teamNode
@@ -1013,7 +1016,7 @@ export default function App() {
         width: 460,
         height: 480,
         data: {
-          title: `Synthèse · ${teamLabel}`,
+          title: t('Synthèse · {0}', teamLabel),
           brief,
           teamLabel,
           createdAt: new Date().toLocaleTimeString(),
@@ -1135,7 +1138,7 @@ export default function App() {
       width: 380,
       height: 460,
       data: {
-        label: 'Pipeline Automatique',
+        label: t('Pipeline Automatique'),
         mode: 'interval',
         intervalMinutes: 5,
         active: false,
@@ -1648,8 +1651,8 @@ export default function App() {
         id: 'all',
         kind: 'all',
         handle: '@all',
-        label: 'Tous les agents',
-        subtitle: 'Diffuser à toutes les consoles',
+        label: t('Tous les agents'),
+        subtitle: t('Diffuser à toutes les consoles'),
       },
     ];
 
@@ -1662,7 +1665,7 @@ export default function App() {
           kind: 'team',
           handle: `@${slug}`,
           label: td.label,
-          subtitle: `Équipe · ${td.runningCount}/${td.memberCount} running`,
+          subtitle: t('Équipe · {0}/{1} running', td.runningCount, td.memberCount),
           status: td.runningCount > 0 ? 'running' : 'idle',
         });
       }
@@ -1776,7 +1779,7 @@ export default function App() {
     if (
       nodes.length > 0 &&
       !window.confirm(
-        `Tout effacer ? ${consoleCount} console(s), les équipes et les panneaux seront supprimés et les IA arrêtées.\n\n(Une copie de secours du canvas précédent est gardée.)`
+        t('Tout effacer ? {0} console(s), les équipes et les panneaux seront supprimés et les IA arrêtées.\n\n(Une copie de secours du canvas précédent est gardée.)', consoleCount)
       )
     ) {
       return;
@@ -1917,8 +1920,8 @@ export default function App() {
             kind: 'all',
             id: 'all',
             handle: '@all',
-            label: 'Toutes les consoles',
-            subtitle: 'Diffusion globale',
+            label: t('Toutes les consoles'),
+            subtitle: t('Diffusion globale'),
           },
           promptText
         );
@@ -1988,11 +1991,11 @@ export default function App() {
 
   const activeAgentsSummary = useMemo(() => {
     const consoles = nodes.filter((n) => n.type === 'consoleNode');
-    if (consoles.length === 0) return 'Aucune console sur le canvas';
+    if (consoles.length === 0) return t('Aucune console sur le canvas');
     return consoles
       .map((n) => {
         const d = n.data as unknown as ConsoleNodeData;
-        return `${d.label} (${d.commandType}, ${d.started ? d.status : 'non démarré'})`;
+        return `${d.label} (${d.commandType}, ${d.started ? d.status : t('non démarré')})`;
       })
       .join(' | ');
   }, [nodes]);
@@ -2041,15 +2044,15 @@ export default function App() {
   useEffect(() => {
     const onTeam = (e: Event) => {
       const { teamId, mode, result } = (e as CustomEvent<{ teamId: string; mode: string; result: string }>).detail;
-      notifyRef.current('Mission terminée', result);
+      notifyRef.current(t('Mission terminée'), result);
       if (mode === 'match') setMatchTeamId(teamId);
     };
     const onReply = (e: Event) => {
       const { label, teamId, text } = (e as CustomEvent<{ label: string; teamId?: string; text: string }>).detail;
       // In a team, only the end of the mission is worth an interruption.
-      if (!teamId || !activeWorkflowsRef.current[teamId]) notifyRef.current(`${label} a fini`, text.slice(0, 200));
+      if (!teamId || !activeWorkflowsRef.current[teamId]) notifyRef.current(t('{0} a fini', label), text.slice(0, 200));
     };
-    const onTurn = (e: Event) => notifyRef.current(`${(e as CustomEvent<{ label: string }>).detail.label} a fini`, 'Sa réponse est dans la console.');
+    const onTurn = (e: Event) => notifyRef.current(t('{0} a fini', (e as CustomEvent<{ label: string }>).detail.label), t('Sa réponse est dans la console.'));
     window.addEventListener('agent-canvas-turn-finished', onTurn);
     window.addEventListener('agent-canvas-team-finished', onTeam);
     window.addEventListener('agent-canvas-agent-reply-recorded', onReply);
@@ -2062,7 +2065,7 @@ export default function App() {
   const waitingBeforeRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const waiting = agentList.filter((a) => a.state === 'attention');
-    for (const a of waiting) if (!waitingBeforeRef.current.has(a.id)) notifyRef.current(`${a.label} t'attend`, a.hint);
+    for (const a of waiting) if (!waitingBeforeRef.current.has(a.id)) notifyRef.current(t('{0} t\'attend', a.label), a.hint);
     waitingBeforeRef.current = new Set(waiting.map((a) => a.id));
   }, [agentList]);
 
@@ -2105,10 +2108,10 @@ export default function App() {
             <button
               onClick={handleStartAll}
               className="ml-1 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ff6a3d]/15 hover:bg-[#ff6a3d] text-[#ff6a3d] hover:text-white border border-[#ff6a3d]/40 text-[11px] font-medium transition-all"
-              title="Démarrer toutes les consoles au repos"
+              title={t('Démarrer toutes les consoles au repos')}
             >
               <Play className="w-3 h-3 fill-current" />
-              <span className="whitespace-nowrap">Tout démarrer ({stats.idle})</span>
+              <span className="whitespace-nowrap">{t('Tout démarrer (')}{stats.idle})</span>
             </button>
           )}
 
@@ -2116,7 +2119,7 @@ export default function App() {
             <button
               onClick={handleClearAll}
               className="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-              title="Vider le canvas"
+              title={t('Vider le canvas')}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -2133,7 +2136,7 @@ export default function App() {
               className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#ff6a3d] text-white text-xs font-medium"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Télécharger l'application</span>
+              <span>{t('Télécharger l\'application')}</span>
             </a>
           )}
 
@@ -2147,10 +2150,10 @@ export default function App() {
             type="button"
             onClick={() => setShowGlobalSearchModal(true)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border border-[#2d2a37] hover:border-[#ff6a3d]/50 shadow-card text-xs text-zinc-200 transition-colors cursor-pointer group"
-            title="Rechercher dans tous les terminaux & logs (Ctrl+Shift+F)"
+            title={t('Rechercher dans tous les terminaux & logs (Ctrl+Shift+F)')}
           >
             <Search className="w-3.5 h-3.5 text-[#ff6a3d]" />
-            <span className="font-medium">Recherche</span>
+            <span className="font-medium">{t('Recherche')}</span>
             <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-zinc-400 bg-zinc-800/80 rounded border border-zinc-700">
               Ctrl+Shift+F
             </kbd>
@@ -2161,11 +2164,11 @@ export default function App() {
           <MoreMenu
             items={[
               ...(window.agentCanvasAPI
-                ? [{ label: 'IA installées', icon: Cpu, onSelect: () => setShowOnboarding(true) }]
+                ? [{ label: t('IA installées'), icon: Cpu, onSelect: () => setShowOnboarding(true) }]
                 : []),
-              { label: 'Tutoriel', icon: GraduationCap, onSelect: () => setShowTutorialModal(true) },
+              { label: t('Tutoriel'), icon: GraduationCap, onSelect: () => setShowTutorialModal(true) },
               {
-                label: 'Aide de chaque IA',
+                label: t('Aide de chaque IA'),
                 icon: HelpCircle,
                 onSelect: () => {
                   setAiHelpTarget({ agent: 'claude' });
@@ -2173,9 +2176,9 @@ export default function App() {
                 },
               },
               {
-                label: 'Sons',
+                label: t('Sons'),
                 icon: audioMuted ? VolumeX : Volume2,
-                detail: audioMuted ? 'Coupés' : 'Activés',
+                detail: audioMuted ? t('Coupés') : t('Activés'),
                 onSelect: () => {
                   const next = !audioMuted;
                   setAudioMuted(next);
@@ -2184,22 +2187,28 @@ export default function App() {
                 },
               },
               {
+                label: 'Language / Langue',
+                icon: Languages,
+                detail: LANG === 'fr' ? 'Français' : 'English',
+                onSelect: () => changeLang(LANG === 'fr' ? 'en' : 'fr'),
+              },
+              {
                 label: 'Notifications',
                 icon: Bell,
-                detail: notificationsOn ? 'Activées' : 'Coupées',
+                detail: notificationsOn ? t('Activées') : t('Coupées'),
                 onSelect: () => {
                   localStorage.setItem('agent-canvas:notifications', notificationsOn ? 'off' : 'on');
                   setNotificationsOn(!notificationsOn);
                 },
               },
               {
-                label: 'Recadrage auto',
+                label: t('Recadrage auto'),
                 icon: Maximize2,
-                detail: autoScaleWindow ? 'Oui' : 'Non',
+                detail: autoScaleWindow ? t('Oui') : t('Non'),
                 onSelect: () => setAutoScaleWindow(!autoScaleWindow),
               },
               {
-                label: 'Signaler un problème',
+                label: t('Signaler un problème'),
                 icon: LifeBuoy,
                 onSelect: () => {
                   setSupportPrefillSubject(undefined);
@@ -2211,7 +2220,7 @@ export default function App() {
 
           <div
             className="hidden 2xl:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#1c1a22]/90 backdrop-blur-xl border border-[#2d2a37] shadow-card text-xs text-zinc-400"
-            title={`Fichier de persistance : ${storagePath}`}
+            title={t('Fichier de persistance : {0}', storagePath)}
           >
             <HardDrive className="w-3.5 h-3.5 text-[#ff6a3d]" />
             <span className="font-mono text-[11px] text-zinc-300 truncate max-w-[180px]">
@@ -2359,7 +2368,7 @@ export default function App() {
         />
         <MiniMap
           position="bottom-right"
-          ariaLabel="Mini-carte du canvas"
+          ariaLabel={t('Mini-carte du canvas')}
           pannable
           zoomable
           style={{
@@ -2380,7 +2389,7 @@ export default function App() {
         />
         {displayNodes.length === 0 && (
           <div className="empty-minimap-hint pointer-events-none absolute bottom-[5px] right-[5px] z-10 flex h-[150px] w-[200px] items-center justify-center px-4 text-center text-[11px] text-zinc-500">
-            Ajoute un agent pour afficher la mini-carte
+            {t('Ajoute un agent pour afficher la mini-carte')}
           </div>
         )}
         <Controls position="bottom-right" showInteractive={false} fitViewOptions={{ padding: FIT_PADDING }} />

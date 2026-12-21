@@ -1,3 +1,4 @@
+import { s, t } from '../i18n';
 import React, { useState, useMemo } from 'react';
 import {
   Search,
@@ -45,7 +46,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher dans tous les terminaux (erreurs, URLs, logs, fonctions)..."
+            placeholder={t('Rechercher dans tous les terminaux (erreurs, URLs, logs, fonctions)...')}
             autoFocus
             className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none"
           />
@@ -70,23 +71,23 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           {query.trim().length < 2 ? (
             <div className="py-12 text-center text-zinc-400">
               <Search className="w-8 h-8 mx-auto mb-2 opacity-40 text-zinc-500" />
-              <p className="text-xs">Tape au moins 2 caractères pour scanner tous les terminaux simultanément.</p>
+              <p className="text-xs">{t('Tape au moins 2 caractères pour scanner tous les terminaux simultanément.')}</p>
               <p className="text-[11px] text-zinc-500 mt-1">
-                Astuce : Recherche "error", "http://", "warning", ou le nom d’un fichier modifié.
+                {t('Astuce : Recherche "error", "http://", "warning", ou le nom d’un fichier modifié.')}
               </p>
             </div>
           ) : matches.length === 0 ? (
             <div className="py-12 text-center text-zinc-400">
-              <p className="text-xs font-medium text-zinc-300">Aucune occurrence trouvée pour "{query}"</p>
+              <p className="text-xs font-medium text-zinc-300">{t('Aucune occurrence trouvée pour "')}{query}"</p>
               <p className="text-[11px] text-zinc-500 mt-1">
-                Vérifie que les consoles ont bien généré des sorties dans cette session.
+                {t('Vérifie que les consoles ont bien généré des sorties dans cette session.')}
               </p>
             </div>
           ) : (
             <>
               <div className="flex items-center justify-between px-1 text-[11px] font-mono text-zinc-400">
-                <span>{matches.length} résultat{matches.length > 1 ? 's' : ''} trouvé{matches.length > 1 ? 's' : ''}</span>
-                <span>Cliquer pour centrer la console</span>
+                <span>{matches.length} {t('résultat')}{s(matches.length)}</span>
+                <span>{t('Cliquer pour centrer la console')}</span>
               </div>
 
               {matches.map((m: TerminalSearchMatch, idx: number) => (
@@ -107,7 +108,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       </span>
                     </div>
                     <span className="text-[10px] font-mono text-zinc-500 group-hover:text-[#ff6a3d] flex items-center gap-1 transition-colors">
-                      <span>Ligne {m.lineNumber}</span>
+                      <span>{t('Ligne')} {m.lineNumber}</span>
                       <ExternalLink className="w-3 h-3" />
                     </span>
                   </div>
@@ -125,9 +126,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         <div className="p-3 border-t border-[#2d2a37] bg-[#14121a] flex items-center justify-between text-[11px] text-zinc-400">
           <span className="flex items-center gap-1">
             <Sparkles className="w-3 h-3 text-[#ff6a3d]" />
-            Scan multi-agents en direct
+            {t('Scan multi-agents en direct')}
           </span>
-          <span className="font-mono">Raccourci : Ctrl+Shift+F</span>
+          <span className="font-mono">{t('Raccourci : Ctrl+Shift+F')}</span>
         </div>
       </div>
     </div>

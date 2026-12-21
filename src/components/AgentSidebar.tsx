@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import type { AgentListItem } from '../lib/agentList';
@@ -25,7 +26,7 @@ export const AgentSidebar: React.FC<AgentSidebarProps> = ({ agents, open, onTogg
       <button
         type="button"
         onClick={onToggle}
-        title="Afficher la liste des IA"
+        title={t('Afficher la liste des IA')}
         className="absolute left-4 top-24 z-20 flex items-center gap-1.5 p-2.5 rounded-2xl bg-[#1c1a22]/90 backdrop-blur-xl border border-[#2d2a37] shadow-card text-zinc-200"
       >
         <PanelLeftOpen className="w-4 h-4" />
@@ -61,19 +62,19 @@ export const AgentSidebar: React.FC<AgentSidebarProps> = ({ agents, open, onTogg
     );
   return (
     <aside
-      aria-label="Liste des IA"
+      aria-label={t('Liste des IA')}
       className="absolute left-4 top-24 bottom-44 z-20 w-60 flex flex-col rounded-2xl bg-[#1c1a22]/90 backdrop-blur-xl border border-[#2d2a37] shadow-card"
     >
       <header className="flex items-center justify-between pl-4 pr-2 py-2">
-        <h2 className="text-[13px] font-semibold text-zinc-100">Mes IA</h2>
-        <button type="button" onClick={onToggle} title="Masquer la liste" className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
+        <h2 className="text-[13px] font-semibold text-zinc-100">{t('Mes IA')}</h2>
+        <button type="button" onClick={onToggle} title={t('Masquer la liste')} className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
           <PanelLeftClose className="w-4 h-4" />
         </button>
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-2 space-y-3">
-        {section("T'attendent", waiting)}
-        {section(waiting.length ? 'Les autres' : 'Sur le canvas', others)}
-        {agents.length === 0 && <p className="px-2 text-[12px] text-zinc-400">Ajoute une console pour voir tes IA ici.</p>}
+        {section(t('T\'attendent'), waiting)}
+        {section(waiting.length ? t('Les autres') : t('Sur le canvas'), others)}
+        {agents.length === 0 && <p className="px-2 text-[12px] text-zinc-400">{t('Ajoute une console pour voir tes IA ici.')}</p>}
       </div>
     </aside>
   );

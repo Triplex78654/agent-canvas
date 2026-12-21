@@ -1,8 +1,8 @@
-# Publishes the Windows app as soon as main carries a version (package.json) that has no release yet
+# Publishes the app as soon as main carries a version (package.json) that has no release yet
 # (publier.bat bumps the version and pushes), or when a "v*" tag is pushed.
 # The installer is built on GitHub's clean machines (not on a personal PC), after the tests,
 # and uploaded with latest.yml: installed apps pick it up through the "Mises à jour" button.
-name: Release Windows
+name: Release
 
 on:
   push:
@@ -88,3 +88,31 @@ jobs:
             gh release create "v$VER" "${FILES[@]}" --title "Agent Canvas $VER" --generate-notes --verify-tag --repo "$GITHUB_REPOSITORY"
           fi
           gh release view "v$VER" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx 'latest.yml'
+
+  # Mac and Linux are added to the release once Windows is online: a problem here never blocks Windows users.
+  others:
+    needs: [check, release]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            build: npm run dist:linux
+            files: release/*.AppImage release/*.deb release/latest-linux.yml
+          - os: macos-latest
+            build: npm run dist:mac
+            files: release/*.dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: ${{ matrix.build }}
+      - run: node tests/desktop/packaged.mjs
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "v${{ needs.check.outputs.version }}" ${{ matrix.files }} --clobber --repo "$GITHUB_REPOSITORY"

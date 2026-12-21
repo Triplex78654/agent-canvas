@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
@@ -89,8 +90,8 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
       id: 'all',
       kind: 'all',
       handle: '@all',
-      label: 'Tous les agents',
-      subtitle: 'Toutes les consoles',
+      label: t('Tous les agents'),
+      subtitle: t('Toutes les consoles'),
     }
   );
   const [showMentionMenu, setShowMentionMenu] = useState(false);
@@ -192,7 +193,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
     onSendCommand(selectedTarget, cleaned);
     setCommandInput('');
     setShowMentionMenu(false);
-    setSentFeedback(`Envoyé à ${selectedTarget.label}`);
+    setSentFeedback(t('Envoyé à {0}', selectedTarget.label));
     setTimeout(() => setSentFeedback(null), 1800);
   };
 
@@ -209,7 +210,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
             <div className="flex items-center gap-2">
               <Bookmark className="w-4 h-4 text-[#ff6a3d]" />
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-100">
-                Modèles d'équipe
+                {t('Modèles d\'équipe')}
               </span>
             </div>
             <button
@@ -233,13 +234,13 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
                     </span>
                     {preset.builtIn ? (
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#1c1a22] text-[#ff6a3d] border border-[#2d2a37]">
-                        Fourni
+                        {t('Fourni')}
                       </span>
                     ) : (
                       <button
                         onClick={() => onDeletePreset(preset.id)}
                         className="text-zinc-500 hover:text-red-400 p-0.5"
-                        title="Supprimer ce modèle"
+                        title={t('Supprimer ce modèle')}
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -262,7 +263,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
                     className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ff6a3d]/15 hover:bg-[#ff6a3d] text-[#ff6a3d] hover:text-white text-[11px] font-medium transition-colors"
                   >
                     <FolderDown className="w-3 h-3" />
-                    <span>Charger</span>
+                    <span>{t('Charger')}</span>
                   </button>
                 </div>
               </div>
@@ -276,7 +277,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
               if (!presetName.trim()) return;
               onSavePreset(
                 presetName.trim(),
-                presetDesc.trim() || 'Disposition personnalisée sauvegardée'
+                presetDesc.trim() || t('Disposition personnalisée sauvegardée')
               );
               setPresetName('');
               setPresetDesc('');
@@ -287,14 +288,14 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
               type="text"
               value={presetName}
               onChange={(e) => setPresetName(e.target.value)}
-              placeholder="Nom du modèle"
+              placeholder={t('Nom du modèle')}
               className="flex-1 bg-[#14121a] border border-[#2d2a37] focus:border-[#ff6a3d] rounded-xl px-3 py-1.5 text-xs text-zinc-100 focus:outline-none"
             />
             <input
               type="text"
               value={presetDesc}
               onChange={(e) => setPresetDesc(e.target.value)}
-              placeholder="Description courte (optionnel)"
+              placeholder={t('Description courte (optionnel)')}
               className="flex-1 bg-[#14121a] border border-[#2d2a37] focus:border-[#ff6a3d] rounded-xl px-3 py-1.5 text-xs text-zinc-100 focus:outline-none"
             />
             <button
@@ -303,7 +304,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] disabled:opacity-40 text-white text-xs font-medium transition-all"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>Sauvegarder</span>
+              <span>{t('Sauvegarder')}</span>
             </button>
           </form>
         </div>
@@ -312,8 +313,8 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
       {activePopover === 'add' && (
         <div className="pointer-events-auto animate-node-appear flex flex-col sm:flex-row gap-2 rounded-2xl bg-[#1c1a22]/95 backdrop-blur-xl border border-[#2d2a37] shadow-card p-2">
           {[
-            { free: false, title: 'Avec tes abonnements', detail: 'Claude Code, Codex, Antigravity et un terminal' },
-            { free: true, title: 'Gratuites ou locales', detail: 'Ollama, DeepSeek, OpenCode et un terminal' },
+            { free: false, title: t('Avec tes abonnements'), detail: t('Claude Code, Codex, Antigravity et un terminal') },
+            { free: true, title: t('Gratuites ou locales'), detail: t('Ollama, DeepSeek, OpenCode et un terminal') },
           ].map(({ free, title, detail }) => (
             <button
               key={title}
@@ -336,7 +337,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
             <div className="flex items-center gap-2">
               <TextCursorInput className="w-4 h-4 text-[#ff6a3d]" />
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-100">
-                Renommer toutes les consoles en série
+                {t('Renommer toutes les consoles en série')}
               </span>
             </div>
             <button
@@ -359,7 +360,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
               type="text"
               value={renamePrefix}
               onChange={(e) => setRenamePrefix(e.target.value)}
-              placeholder="Préfixe (ex: Worker, Agent, Node)..."
+              placeholder={t('Préfixe (ex: Worker, Agent, Node)...')}
               autoFocus
               className="flex-1 bg-[#14121a] border border-[#2d2a37] focus:border-[#ff6a3d] rounded-xl px-3 py-2 text-xs text-zinc-100 focus:outline-none"
             />
@@ -368,7 +369,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] text-white text-xs font-medium transition-all"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Appliquer ({renamePrefix || 'Agent'} #1, #2...)</span>
+              <span>{t('Appliquer (')}{renamePrefix || 'Agent'} #1, #2...)</span>
             </button>
           </form>
         </div>
@@ -380,7 +381,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
             <div className="flex items-center gap-2">
               <BrainCircuit className="w-4 h-4 text-[#ff6a3d]" />
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-100">
-                Notes partagées
+                {t('Notes partagées')}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -392,10 +393,10 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
                   inputRef.current?.focus();
                 }}
                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ff6a3d]/15 hover:bg-[#ff6a3d]/25 text-[#ff6a3d] text-[11px] font-medium transition-colors"
-                title="Copier dans la barre de commande pour l'envoyer à un agent ou une équipe"
+                title={t('Copier dans la barre de commande pour l\'envoyer à un agent ou une équipe')}
               >
                 <Sparkles className="w-3 h-3" />
-                <span>Mettre dans la barre</span>
+                <span>{t('Mettre dans la barre')}</span>
               </button>
               <button
                 onClick={() => {
@@ -406,7 +407,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
                 className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#14121a] hover:bg-zinc-800 text-zinc-300 text-[11px] border border-[#2d2a37]"
               >
                 <Copy className="w-3 h-3" />
-                <span>{copiedMemory ? 'Copié !' : 'Copier'}</span>
+                <span>{copiedMemory ? t('Copié !') : t('Copier')}</span>
               </button>
               <button
                 onClick={() => setActivePopover(null)}
@@ -421,7 +422,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
             rows={5}
             value={memoryNotes}
             onChange={(e) => onChangeMemoryNotes(e.target.value)}
-            placeholder="Consignes globales du projet, conventions d'architecture, objectifs d'équipe ou prompts récurrents (sauvegardé automatiquement)..."
+            placeholder={t('Consignes globales du projet, conventions d\'architecture, objectifs d\'équipe ou prompts récurrents (sauvegardé automatiquement)...')}
             className="mt-3 w-full rounded-xl bg-[#14121a] border border-[#2d2a37] focus:border-[#ff6a3d] p-3 text-xs font-mono text-zinc-200 placeholder:text-zinc-500 focus:outline-none resize-none"
           />
         </div>
@@ -431,8 +432,8 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
       {showMentionMenu && filteredTargets.length > 0 && (
         <div className="pointer-events-auto animate-node-appear w-full max-w-[520px] rounded-2xl bg-[#1c1a22]/95 backdrop-blur-xl border border-[#ff6a3d]/50 shadow-accent-glow overflow-hidden">
           <div className="px-3 py-1.5 bg-[#221f29] border-b border-[#2d2a37] flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-            <span>Cibler un agent ou une équipe (@)</span>
-            <span>↑↓ Naviguer · Entrée Valider</span>
+            <span>{t('Cibler un agent ou une équipe (@)')}</span>
+            <span>{t('↑↓ Naviguer · Entrée Valider')}</span>
           </div>
           <div className="max-h-[190px] overflow-y-auto p-1.5 space-y-1">
             {filteredTargets.map((t, idx) => {
@@ -478,7 +479,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] text-white text-xs font-medium shadow-[0_0_16px_-3px_rgba(255,106,61,0.55)] transition-all cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Nouvelle console</span>
+          <span>{t('Nouvelle console')}</span>
         </button>
 
         <button
@@ -486,25 +487,25 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
           className={dockButton(activePopover === 'add')}
         >
           <LayoutGrid className="w-3.5 h-3.5" />
-          <span>Ajouter 4 IA</span>
+          <span>{t('Ajouter 4 IA')}</span>
         </button>
 
         <button
           onClick={onGroup}
           className={dockButton(false)}
-          title="Réunir les consoles sélectionnées (ou libres) en équipe"
+          title={t('Réunir les consoles sélectionnées (ou libres) en équipe')}
         >
           <Users className="w-3.5 h-3.5" />
-          <span>Grouper{selectedConsolesCount > 0 ? ` (${selectedConsolesCount})` : ''}</span>
+          <span>{t('Grouper')}{selectedConsolesCount > 0 ? ` (${selectedConsolesCount})` : ''}</span>
         </button>
 
         <div className="h-4 w-[1px] bg-[#2d2a37] mx-0.5" />
 
-        <button onClick={onSpawnWorkspace} className={dockButton(false)} title="Choisir le dossier du projet et voir ses modifications">
+        <button onClick={onSpawnWorkspace} className={dockButton(false)} title={t('Choisir le dossier du projet et voir ses modifications')}>
           <FolderGit2 className="w-3.5 h-3.5" />
-          <span>Projet</span>
+          <span>{t('Projet')}</span>
         </button>
-        <button onClick={onOpenTemplates} className={dockButton(false)} title="Missions prêtes à envoyer">
+        <button onClick={onOpenTemplates} className={dockButton(false)} title={t('Missions prêtes à envoyer')}>
           <Sparkles className="w-3.5 h-3.5" />
           <span>Missions</span>
         </button>
@@ -514,18 +515,18 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
         </button>
         <button onClick={() => togglePopover('presets')} className={dockButton(activePopover === 'presets')}>
           <Bookmark className="w-3.5 h-3.5" />
-          <span>Modèles</span>
+          <span>{t('Modèles')}</span>
         </button>
 
         <div className="h-4 w-[1px] bg-[#2d2a37] mx-0.5" />
 
         <MoreMenu
           up
-          title="Pause, noms et minuteur"
+          title={t('Pause, noms et minuteur')}
           items={[
-            { label: allPaused ? 'Tout reprendre' : 'Tout mettre en pause', icon: allPaused ? PlayCircle : PauseCircle, onSelect: onTogglePauseAll },
-            { label: 'Tout renommer', icon: TextCursorInput, onSelect: () => togglePopover('rename') },
-            { label: 'Mission répétée', icon: Clock, onSelect: () => onSpawnTrigger?.() },
+            { label: allPaused ? t('Tout reprendre') : t('Tout mettre en pause'), icon: allPaused ? PlayCircle : PauseCircle, onSelect: onTogglePauseAll },
+            { label: t('Tout renommer'), icon: TextCursorInput, onSelect: () => togglePopover('rename') },
+            { label: t('Mission répétée'), icon: Clock, onSelect: () => onSpawnTrigger?.() },
           ]}
         />
       </div>
@@ -540,7 +541,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
           type="button"
           onClick={() => setShowMentionMenu((v) => !v)}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#14121a] hover:bg-[#24212c] border border-[#ff6a3d]/40 text-xs font-mono text-[#ff6a3d] shrink-0 transition-colors"
-          title="Cliquer ou taper @ pour changer la cible"
+          title={t('Cliquer ou taper @ pour changer la cible')}
         >
           <AtSign className="w-3 h-3" />
           <span className="font-semibold">{selectedTarget.label}</span>
@@ -553,7 +554,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
           value={commandInput}
           onChange={handleInputChange}
           onKeyDown={handleCommandKeyDown}
-          placeholder="Écris à toutes les IA, ou tape @ pour en choisir une"
+          placeholder={t('Écris à toutes les IA, ou tape @ pour en choisir une')}
           className="flex-1 bg-transparent text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none font-sans"
         />
 
@@ -570,7 +571,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
           className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#ff6a3d] hover:bg-[#ff7b52] disabled:opacity-40 text-white text-xs font-medium shadow-[0_0_14px_-2px_rgba(255,106,61,0.5)] transition-all shrink-0 cursor-pointer"
         >
           <Send className="w-3.5 h-3.5" />
-          <span>Envoyer</span>
+          <span>{t('Envoyer')}</span>
         </button>
       </form>
     </div>

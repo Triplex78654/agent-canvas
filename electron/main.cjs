@@ -157,7 +157,6 @@ function createWindow() {
     show: false,
     icon: path.join(__dirname, app.isPackaged ? '../dist/icon.ico' : '../public/icon.ico'),
     autoHideMenuBar: true,
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       additionalArguments: [
@@ -286,6 +285,7 @@ ipcMain.handle('pty:spawn', async (event, payload) => {
     replayHistory: options.replayHistory === true,
     sessionId: typeof options.sessionId === 'string' ? options.sessionId : undefined,
     resume: options.resume === true,
+    lang: options.lang === 'en' ? 'en' : 'fr',
   });
 });
 
@@ -458,7 +458,6 @@ ipcMain.handle('app:info', (event) => {
 ipcMain.handle('dialog:pickFolder', async (event) => {
   if (!isTrustedIpc(event) || !mainWindow) return null;
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Choisir le dossier du projet',
     properties: ['openDirectory'],
   });
   if (result.canceled || !result.filePaths?.[0]) return null;
@@ -483,6 +482,11 @@ function sendUpdateState(payload) {
 function setupAutoUpdates() {
   ipcMain.handle('app:checkUpdate', async (event) => {
     if (!isTrustedIpc(event)) return { state: 'error' };
+    if (process.platform === 'darwin' && app.isPackaged) {
+      // macOS only updates signed apps: the page with the new version is opened instead.
+      void shell.openExternal('https://github.com/Triplex78654/agent-canvas/releases/latest');
+      return { state: 'unavailable', message: 'Sur Mac, télécharge la nouvelle version depuis la page GitHub.' };
+    }
     if (!autoUpdater) {
       return { state: app.isPackaged ? 'error' : 'unavailable', message: "Les mises à jour ne fonctionnent que dans l'app installée." };
     }
@@ -504,7 +508,7 @@ function setupAutoUpdates() {
     return true;
   });
 
-  if (!app.isPackaged || ISOLATED_TEST_MODE) return;
+  if (!app.isPackaged || ISOLATED_TEST_MODE || process.platform === 'darwin') return;
   try {
     ({ autoUpdater } = require('electron-updater'));
   } catch (err) {

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { CanvasPreset } from '../types';
 import {
   DEFAULT_HEIGHT,
@@ -11,8 +12,8 @@ import {
 export const BUILTIN_PRESETS: CanvasPreset[] = [
   {
     id: 'preset-team-duo',
-    name: 'Squad Duo + Orchestrateur',
-    description: '1 équipe active (Claude Architect + Qwen3 Coder) pilotée par un Orchestrateur.',
+    name: t('Squad Duo + Orchestrateur'),
+    description: t('1 équipe active (Claude Architect + Qwen3 Coder) pilotée par un Orchestrateur.'),
     builtIn: true,
     createdAt: '2026-10-17T12:00:00Z',
     nodes: [
@@ -29,7 +30,7 @@ export const BUILTIN_PRESETS: CanvasPreset[] = [
         id: 'orch-team-1',
         type: 'orchestratorNode',
         position: { x: 24, y: 95 },
-        label: 'Orchestrateur 1',
+        label: t('Orchestrateur 1'),
         teamId: 'team-1',
       },
       {
@@ -67,8 +68,8 @@ export const BUILTIN_PRESETS: CanvasPreset[] = [
   },
   {
     id: 'preset-quad-grid',
-    name: 'Quad Multi-Agent Team (4x)',
-    description: 'Équipe complète 2×2 : Claude, Codex, Gemini et System Shell reliés à un Orchestrateur.',
+    name: t('Quad Multi-Agent Team (4x)'),
+    description: t('Équipe complète 2×2 : Claude, Codex, Gemini et System Shell reliés à un Orchestrateur.'),
     builtIn: true,
     createdAt: '2026-10-17T12:00:00Z',
     nodes: [
@@ -85,7 +86,7 @@ export const BUILTIN_PRESETS: CanvasPreset[] = [
         id: 'orch-team-quad',
         type: 'orchestratorNode',
         position: { x: 24, y: 120 },
-        label: 'Orchestrateur Fullstack',
+        label: t('Orchestrateur Fullstack'),
         teamId: 'team-quad',
       },
       {
@@ -150,7 +151,7 @@ export const BUILTIN_PRESETS: CanvasPreset[] = [
   {
     id: 'preset-free-squad',
     name: 'Free AI Squad (Qwen · Ollama · Kimi · DeepSeek)',
-    description: 'Équipe 100% Modèles Gratuits & Locaux : Qwen3 Coder, Ollama Local, Kimi K2 et DeepSeek R1.',
+    description: t('Équipe 100% Modèles Gratuits & Locaux : Qwen3 Coder, Ollama Local, Kimi K2 et DeepSeek R1.'),
     builtIn: true,
     createdAt: '2026-10-17T12:00:00Z',
     nodes: [
@@ -167,7 +168,7 @@ export const BUILTIN_PRESETS: CanvasPreset[] = [
         id: 'orch-team-free',
         type: 'orchestratorNode',
         position: { x: 24, y: 120 },
-        label: 'Orchestrateur Free AI',
+        label: t('Orchestrateur Free AI'),
         teamId: 'team-free',
       },
       {
@@ -231,7 +232,6 @@ export const BUILTIN_PRESETS: CanvasPreset[] = [
   },
 ];
 
-export const DEFAULT_MEMORY_NOTES = `# Contexte Partagé · Agent Canvas
-- Stack : Electron + React + TypeScript + Tailwind + @xyflow/react + xterm.js
-- Conventions : Code modulaire, typage strict, pas d'effets de bord non contrôlés.
-- Astuce : Utilisez le bouton "Injecter dans le prompt" pour transférer ces notes dans la barre @.`;
+export const DEFAULT_MEMORY_NOTES = t(
+  '# Contexte Partagé · Agent Canvas\n- Stack : Electron + React + TypeScript + Tailwind + @xyflow/react + xterm.js\n- Conventions : Code modulaire, typage strict, pas d\'effets de bord non contrôlés.\n- Astuce : Utilise le bouton « Mettre dans la barre » pour copier ces notes dans la barre @.'
+);

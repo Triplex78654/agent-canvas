@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { stripAnsi } from '../lib/terminalText';
 
 export interface AgentReplyRecord {
@@ -158,8 +159,8 @@ export function formatTeammateRelayPrompt(
   const cleanExcerpt = sanitizeTerminalOutputForRelay(replyText).slice(0, 1600);
   const instruction =
     customInstruction ||
-    'Analyse la proposition de ton coéquipier, complète-la, corrige les erreurs éventuelles et poursuis le travail.';
-  return `[Coéquipier ${fromLabel} (${fromCmd})] m'a transmis : "${cleanExcerpt}" — ${instruction}`;
+    t('Analyse la proposition de ton coéquipier, complète-la, corrige les erreurs éventuelles et poursuis le travail.');
+  return t('[Coéquipier {0} ({1})] m\'a transmis : "{2}" — {3}', fromLabel, fromCmd, cleanExcerpt, instruction);
 }
 
 export interface TeamPlanningMember {
@@ -175,21 +176,11 @@ export function buildProjectPlanningPrompt(
   const roster = members
     .map(
       (member, index) =>
-        `${index + 1}. id=${member.id}; nom=${member.label}; IA=${member.commandType}`
+        t('{0}. id={1}; nom={2}; IA={3}', index + 1, member.id, member.label, member.commandType)
     )
     .join('\n');
 
-  return `[PLANIFICATION D'ÉQUIPE — TU ES LE CHEF DE PROJET]
-Mission utilisateur : "${rawPrompt.trim()}"
-
-Membres disponibles :
-${roster}
-
-Découpe la mission en tâches concrètes, complémentaires et aussi indépendantes que possible. Attribue une tâche à chaque membre. Précise les dépendances et le résultat attendu pour chaque tâche. Ne commence pas à résoudre la mission : les autres agents vont exécuter le plan, puis tu assembleras leurs résultats.
-
-Réponds uniquement avec un objet JSON valide, sans balise Markdown, selon ce format exact :
-{"tasks":[{"agentId":"ID exact fourni ci-dessus","task":"Tâche précise avec résultat attendu et dépendances"}]}
-Inclue exactement une tâche par membre et conserve leurs identifiants à l'identique.`;
+  return t('[PLANIFICATION D\'ÉQUIPE — TU ES LE CHEF DE PROJET]\nMission utilisateur : "{0}"\n\nMembres disponibles :\n{1}\n\nDécoupe la mission en tâches concrètes, complémentaires et aussi indépendantes que possible. Attribue une tâche à chaque membre. Précise les dépendances et le résultat attendu pour chaque tâche. Ne commence pas à résoudre la mission : les autres agents vont exécuter le plan, puis tu assembleras leurs résultats.\n\nRéponds uniquement avec un objet JSON valide, sans balise Markdown, selon ce format exact :\n{"tasks":[{"agentId":"ID exact fourni ci-dessus","task":"Tâche précise avec résultat attendu et dépendances"}]}\nInclue exactement une tâche par membre et conserve leurs identifiants à l\'identique.', rawPrompt.trim(), roster);
 }
 
 export function parseProjectTaskPlan(
@@ -257,8 +248,8 @@ export function buildFallbackTasks(rawPrompt: string, members: TeamPlanningMembe
     members.map((member, i) => [
       member.id,
       parts.length >= 2
-        ? parts[i] ?? `Vérifie et complète : « ${parts[i % parts.length]} »`
-        : `Partie ${i + 1} sur ${members.length} de la mission : « ${mission} ». Dis clairement ce que tu couvres.`,
+        ? parts[i] ?? t('Vérifie et complète : « {0} »', parts[i % parts.length])
+        : t('Partie {0} sur {1} de la mission : « {2} ». Dis clairement ce que tu couvres.', i + 1, members.length, mission),
     ])
   );
 }
@@ -267,17 +258,17 @@ export type ReviewVerdict = 'approved' | 'changes';
 
 /** Reads the last verdict line of a review ("VERDICT VALIDÉ" or "VERDICT À CORRIGER"). */
 export function parseReviewVerdict(reply: string): ReviewVerdict | null {
-  const found = [...reply.normalize('NFD').replace(/[\u0300-\u036f]/g, '').matchAll(/VERDICT\W{0,6}(VALIDE|A CORRIGER)/gi)];
+  const found = [...reply.normalize('NFD').replace(/[\u0300-\u036f]/g, '').matchAll(/VERDICT\W{0,6}(VALIDE|A CORRIGER|APPROVED|CHANGES NEEDED)/gi)];
   const last = found[found.length - 1];
-  return last ? (/valide/i.test(last[1]) ? 'approved' : 'changes') : null;
+  return last ? (/valide|approved/i.test(last[1]) ? 'approved' : 'changes') : null;
 }
 
 export function buildReviewPrompt(author: string, summary: string, mission: string): string {
-  return `[RELECTURE] Relis le travail de ${author} pour la mission « ${mission} ». Regarde les fichiers modifiés (git status, git diff), lance les tests du projet s'il y en a, et cherche les bugs, les failles et les oublis. Ne modifie aucun fichier. Résumé de ${author} : « ${sanitizeTerminalOutputForRelay(summary).slice(0, 1600)} ». Explique ce que tu as vérifié, puis termine par une seule de ces deux lignes : VERDICT VALIDÉ, ou VERDICT À CORRIGER suivi des corrections précises.`;
+  return t('[RELECTURE] Relis le travail de {0} pour la mission « {1} ». Regarde les fichiers modifiés (git status, git diff), lance les tests du projet s\'il y en a, et cherche les bugs, les failles et les oublis. Ne modifie aucun fichier. Résumé de {2} : « {3} ». Explique ce que tu as vérifié, puis termine par une seule de ces deux lignes : VERDICT VALIDÉ, ou VERDICT À CORRIGER suivi des corrections précises.', author, mission, author, sanitizeTerminalOutputForRelay(summary).slice(0, 1600));
 }
 
 export function buildFixPrompt(reviewer: string, review: string, mission: string): string {
-  return `[CORRECTIONS] ${reviewer} a relu ton travail pour la mission « ${mission} » et demande : « ${sanitizeTerminalOutputForRelay(review).slice(-2400)} ». Fais ces corrections, relance les tests du projet s'il y en a, puis résume ce que tu as changé.`;
+  return t('[CORRECTIONS] {0} a relu ton travail pour la mission « {1} » et demande : « {2} ». Fais ces corrections, relance les tests du projet s\'il y en a, puis résume ce que tu as changé.', reviewer, mission, sanitizeTerminalOutputForRelay(review).slice(-2400));
 }
 
 export function formatTeamSynthesisPrompt(
@@ -287,17 +278,12 @@ export function formatTeamSynthesisPrompt(
   const joined = parts
     .map(
       (p, i) =>
-        `[Partie ${i + 1} par ${p.label} (${p.commandType})] : "${sanitizeTerminalOutputForRelay(
+        t('[Partie {0} par {1} ({2})] : "{3}"', i + 1, p.label, p.commandType, sanitizeTerminalOutputForRelay(
           p.text
-        ).slice(0, 5000)}"`
+        ).slice(0, 5000))
     )
     .join(' | ');
-  return `[SYNTHÈSE FINALE D'ÉQUIPE — TU ES LE CHEF DE PROJET ET TU RÉPONDS SEUL À L'UTILISATEUR]
-Mission initiale : "${originalBrief}"
-
-Travaux transmis par les agents de l'équipe : ${joined}
-
-Ta mission : vérifie la cohérence des contributions, résous les contradictions, combine les résultats utiles et réponds directement à la demande initiale avec un résultat complet et exploitable. Ne renvoie pas une simple liste de réponses d'agents. Si une partie manque ou est incertaine, indique-le clairement sans inventer. Ta réponse est le livrable final destiné à l'utilisateur.`;
+  return t('[SYNTHÈSE FINALE D\'ÉQUIPE — TU ES LE CHEF DE PROJET ET TU RÉPONDS SEUL À L\'UTILISATEUR]\nMission initiale : "{0}"\n\nTravaux transmis par les agents de l\'équipe : {1}\n\nTa mission : vérifie la cohérence des contributions, résous les contradictions, combine les résultats utiles et réponds directement à la demande initiale avec un résultat complet et exploitable. Ne renvoie pas une simple liste de réponses d\'agents. Si une partie manque ou est incertaine, indique-le clairement sans inventer. Ta réponse est le livrable final destiné à l\'utilisateur.', originalBrief, joined);
 }
 
 export interface TerminalSearchMatch {
