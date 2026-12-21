@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Canvas</title>
+<meta name="description" content="Run Claude Code, Codex, Ollama and other AI command lines side by side, and make them work as a team.">
+<style>
+:root{color-scheme:dark;--ink:#f4f4f5;--soft:#a1a1aa;--line:#ffffff22}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(60rem 34rem at 88% -8%,#5b5b66 0,transparent 65%),radial-gradient(46rem 30rem at -8% 38%,#3a3a43 0,transparent 62%),#08080a;color:var(--ink);font:17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:1080px;margin:auto;padding:28px 22px 72px}
+nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:72px}
+nav b{font-weight:600}nav button{background:none;border:0;color:var(--soft);font:inherit;font-size:15px;cursor:pointer;padding:8px 0}nav button:hover{color:var(--ink)}
+h1{font-size:clamp(36px,6.4vw,66px);line-height:1.05;letter-spacing:-.035em;font-weight:600;max-width:15ch;margin:0 0 20px;text-wrap:balance}
+.lead{color:#d4d4d8;font-size:19px;max-width:54ch;margin:0 0 30px}
+.go{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center}
+.go a:first-child{background:#fff;color:#09090b;border-radius:14px;padding:13px 22px;font-weight:600;text-decoration:none}
+a{color:inherit;text-underline-offset:3px}:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:6px}
+.note{color:var(--soft);font-size:15px;margin:16px 0 0;max-width:62ch}
+img{display:block;width:100%;height:auto;aspect-ratio:1460/920;border-radius:18px;border:1px solid var(--line);margin:56px 0 64px;background:#111}
+dl{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:0;margin:0;border-top:1px solid var(--line)}
+dt,dd{margin:0;padding:18px 0;border-bottom:1px solid var(--line)}dt{font-weight:600}dd{color:#d4d4d8}
+@media(max-width:560px){nav{margin-bottom:44px}dl{display:block}dt{border:0;padding-bottom:0}dd{padding-top:4px}}
+[lang=fr] .en,[lang=en] .fr{display:none}
+</style>
+</head>
+<body>
+<main>
+<nav><b>Agent Canvas</b><button id="lang" type="button"></button></nav>
+<h1><span class="en">Several AIs, one canvas, one mission.</span><span class="fr">Plusieurs IA, un tableau, une mission.</span></h1>
+<p class="lead"><span class="en">Run Claude Code, Codex, Ollama and other command-line AIs side by side in real terminals, then make them work as a team.</span><span class="fr">Lance Claude Code, Codex, Ollama et d'autres IA en ligne de commande côte à côte, dans de vrais terminaux, puis fais-les travailler en équipe.</span></p>
+<div class="go"><a href="https://github.com/Triplex78654/agent-canvas/releases/latest"><span class="en">Download</span><span class="fr">Télécharger</span></a><a href="https://github.com/Triplex78654/agent-canvas"><span class="en">See the code on GitHub</span><span class="fr">Voir le code sur GitHub</span></a></div>
+<p class="note"><span class="en">Free and open source, for Windows, macOS and Linux. It contains no AI: it uses the ones installed on your computer, with your own accounts. The app is not code-signed, so your system may show a warning.</span><span class="fr">Gratuit et open source, pour Windows, macOS et Linux. L'app ne contient aucune IA : elle utilise celles de ton ordinateur, avec tes comptes. Elle n'est pas signée, ton système peut donc afficher un avertissement.</span></p>
+<img src="https://raw.githubusercontent.com/Triplex78654/agent-canvas/main/docs/demo.gif" width="1100" height="693" alt="Agent Canvas: a match between Claude and Codex">
+<dl>
+<dt><span class="en">Match</span><span class="fr">Match</span></dt><dd><span class="en">Every AI does the same task in its own copy of your project. Compare the changes and keep the best version.</span><span class="fr">Toutes les IA font la même tâche, chacune dans sa copie du projet. Tu compares et tu gardes la meilleure version.</span></dd>
+<dt><span class="en">Review</span><span class="fr">Relecture</span></dt><dd><span class="en">One AI codes. Another reads the changes, runs the tests and asks for corrections.</span><span class="fr">Une IA code. Une autre lit les modifications, lance les tests et demande des corrections.</span></dd>
+<dt><span class="en">Relay and split</span><span class="fr">Relais et partage</span></dt><dd><span class="en">Pass the work from one AI to the next, or divide a mission between them.</span><span class="fr">Une IA passe son travail à la suivante, ou la mission est découpée entre elles.</span></dd>
+<dt><span class="en">Resume</span><span class="fr">Reprise</span></dt><dd><span class="en">Your canvas and your conversations are still there after a restart.</span><span class="fr">Ton tableau et tes conversations sont toujours là après un redémarrage.</span></dd>
+</dl>
+</main>
+<script src="/page.js"></script>
+</body>
+</html>
