@@ -69,6 +69,11 @@ jobs:
         run: |
           mapfile -t FILES < <(find files -type f)
           printf '%s\n' "${FILES[@]}"
+          # Release already written by hand on GitHub: only the installers are missing.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
             --title "Agent Canvas, Rust preview ${GITHUB_REF_NAME#rust-v}" \
             --notes "The same app with its engine rewritten in Rust: a much smaller installer. Preview for testing. It does not update by itself and is not code-signed. For everyday use, take the latest regular version."
