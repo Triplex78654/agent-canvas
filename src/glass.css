@@ -234,3 +234,10 @@
     box-shadow: 0 0 10px rgba(255, 255, 255, 0.4) !important;
   }
 }
+
+/* See-through window: the system blurs the desktop (or the window) behind the app, the page only tints it. */
+html[data-desktop-glass],
+html[data-desktop-glass] body,
+html[data-desktop-glass] #root { background: transparent !important; }
+html[data-desktop-glass] #root > div { background: rgba(10, 10, 12, 0.34); }
+html[data-desktop-glass] { --glass-panel: rgba(24, 24, 27, 0.5); }

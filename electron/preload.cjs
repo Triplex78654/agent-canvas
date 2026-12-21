@@ -2,6 +2,16 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('agentCanvasAPI', {
   platform: process.platform,
+  desktopGlass: {
+    supported: process.argv.includes('--desktop-glass-supported'),
+    active: process.argv.includes('--desktop-glass-active'),
+  },
+  setDesktopGlass: (enabled) => ipcRenderer.invoke('window:setDesktopGlass', enabled),
+  relaunchApp: () => ipcRenderer.invoke('app:relaunch'),
+  listAgentFolders: (projectPath) => ipcRenderer.invoke('worktree:list', { projectPath }),
+  diffAgentFolder: (projectPath, branch) => ipcRenderer.invoke('worktree:diff', { projectPath, branch }),
+  mergeAgentFolder: (projectPath, branch) => ipcRenderer.invoke('worktree:merge', { projectPath, branch }),
+  removeAgentFolder: (projectPath, branch, force) => ipcRenderer.invoke('worktree:remove', { projectPath, branch, force }),
   spawnPty: (id, options) => ipcRenderer.invoke('pty:spawn', { id, options }),
   writePty: (id, data) => ipcRenderer.send('pty:write', { id, data }),
   resizePty: (id, cols, rows) => ipcRenderer.send('pty:resize', { id, cols, rows }),

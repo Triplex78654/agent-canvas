@@ -654,6 +654,7 @@ export default function App() {
             height: item.height || 480,
             data: {
               projectPath: item.projectPath || '',
+              separateFolders: Boolean(item.separateFolders),
               branchName: item.branchName || '',
               lastCommitMessage: '',
               modifiedFiles: [],
@@ -1187,6 +1188,7 @@ export default function App() {
       (n) => n.type === 'workspaceNode' && (n.data as { projectPath?: string }).projectPath
     );
     const projectCwd = (workspaceNode?.data as { projectPath?: string } | undefined)?.projectPath || undefined;
+    const separateFolders = Boolean((workspaceNode?.data as { separateFolders?: boolean } | undefined)?.separateFolders);
 
     for (const n of nodes) {
       if (n.type === 'teamNode') {
@@ -1260,6 +1262,7 @@ export default function App() {
           data: {
             ...n.data,
             projectCwd,
+            separateFolders,
             onUpdateNode: handleUpdateNode,
             onResizeNode: handleResizeNode,
             onCloseNode: handleCloseNode,
@@ -1306,6 +1309,11 @@ export default function App() {
                       }
                     : node
                 )
+              );
+            },
+            onToggleSeparateFolders: (enabled: boolean) => {
+              setNodes((nds) =>
+                nds.map((node) => (node.id === n.id ? { ...node, data: { ...node.data, separateFolders: enabled } } : node))
               );
             },
             onGitInfo: (info: { branchName: string }) => {

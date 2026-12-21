@@ -15,6 +15,7 @@ import {
   ChevronRight,
   ChevronDown,
 } from 'lucide-react';
+import { AgentFoldersPanel } from './AgentFoldersPanel';
 
 export interface WorkspaceNodeData extends Record<string, unknown> {
   projectPath: string;
@@ -23,6 +24,8 @@ export interface WorkspaceNodeData extends Record<string, unknown> {
   modifiedFiles: Array<{ name: string; status: 'modified' | 'added' | 'deleted' }>;
   onInjectContextToTeam?: (contextSummary: string) => void;
   onChangePath?: (newPath: string) => void;
+  separateFolders?: boolean;
+  onToggleSeparateFolders?: (enabled: boolean) => void;
   onGitInfo?: (info: { branchName: string }) => void;
   onClose?: (id: string) => void;
 }
@@ -232,6 +235,27 @@ export const WorkspaceNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           </div>
         )}
       </div>
+
+      {canReadGit && projectPath && !gitError && (
+        <div className="px-3.5 py-2 border-b border-[#24212e]">
+          <label className="nodrag flex items-start gap-2 text-[11px] text-zinc-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(ws.separateFolders)}
+              onChange={(e) => ws.onToggleSeparateFolders?.(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              <strong>Un dossier par IA</strong>
+              <span className="block text-zinc-400 leading-snug">
+                Pour Répartir et Parallèle : les IA ne s'écrasent plus. À éviter en Relais, où l'IA suivante doit voir les
+                fichiers. S'applique au prochain démarrage de chaque console.
+              </span>
+            </span>
+          </label>
+          {ws.separateFolders && <AgentFoldersPanel projectPath={projectPath} onMerged={refreshGit} />}
+        </div>
+      )}
 
       {/* Modified Files List */}
       <div className="flex-1 p-3 overflow-y-auto space-y-1.5 font-mono text-[11px]">

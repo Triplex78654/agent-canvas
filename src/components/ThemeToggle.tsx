@@ -1,23 +1,37 @@
 import React, { useState } from 'react';
 import { Palette } from 'lucide-react';
-import { AppTheme, applyTheme, loadTheme } from '../lib/theme';
+import { AppTheme, applyTheme, loadTheme, nextTheme } from '../lib/theme';
 
-/** Top-bar button switching between the glass and the classic theme. */
+const LABELS: Record<AppTheme, string> = { glass: 'Verre', desktop: 'Transparent', classic: 'Classique' };
+
+/** Top-bar button: glass → see-through glass (Windows 11, macOS) → classic. */
 export const ThemeToggle: React.FC = () => {
   const [theme, setTheme] = useState<AppTheme>(loadTheme);
-  const next: AppTheme = theme === 'glass' ? 'classic' : 'glass';
+  const desktopGlass = window.agentCanvasAPI?.desktopGlass;
+  const next = nextTheme(theme, Boolean(desktopGlass?.supported));
+
+  const change = async () => {
+    applyTheme(next);
+    setTheme(next);
+    await window.agentCanvasAPI?.setDesktopGlass?.(next === 'desktop');
+    // The system only blurs behind a window that was opened for it.
+    if (next === 'desktop' && !desktopGlass?.active) {
+      const restart = window.confirm(
+        "Le verre transparent s'active au redémarrage de l'app. Redémarrer maintenant ? Les IA en cours seront arrêtées."
+      );
+      if (restart) await window.agentCanvasAPI?.relaunchApp?.();
+    }
+  };
+
   return (
     <button
       type="button"
-      onClick={() => {
-        applyTheme(next);
-        setTheme(next);
-      }}
+      onClick={change}
       className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#1c1a22]/90 hover:bg-[#24212c] backdrop-blur-xl border border-[#2d2a37] shadow-card text-xs text-zinc-200 transition-colors cursor-pointer"
-      title={theme === 'glass' ? 'Passer au thème classique' : 'Passer au thème verre'}
+      title={`Thème : ${LABELS[theme]}. Clique pour passer à « ${LABELS[next]} ».`}
     >
       <Palette className="w-3.5 h-3.5 text-[#ff6a3d]" />
-      <span className="font-medium">{theme === 'glass' ? 'Verre' : 'Classique'}</span>
+      <span className="font-medium">{LABELS[theme]}</span>
     </button>
   );
 };

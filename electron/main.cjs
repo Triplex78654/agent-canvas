@@ -5,6 +5,7 @@ const { fileURLToPath } = require('url');
 const fs = require('fs');
 const { PtyManager, detectInstalledClis } = require('./ptyManager.cjs');
 const { runGitSafely } = require('./gitStatus.cjs');
+const worktrees = require('./worktrees.cjs');
 
 // Test modes (they click in the interface and start a console by themselves) only exist in development:
 // the installed app ignores these flags.
@@ -28,6 +29,25 @@ let ptyManager = null;
 function getStateFilePath() {
   const userDataDir = ISOLATED_TEST_MODE ? TEST_DATA_DIR : app.getPath('userData');
   return path.join(userDataDir, 'canvas-state.json');
+}
+
+const getUserDataDir = () => (ISOLATED_TEST_MODE ? TEST_DATA_DIR : app.getPath('userData'));
+const getWorktreesDir = () => path.join(getUserDataDir(), 'worktrees');
+const getWindowSettingsPath = () => path.join(getUserDataDir(), 'window-settings.json');
+
+/** The system can blur what is behind the window: Windows 11 22H2 or later, and macOS. */
+const DESKTOP_GLASS_SUPPORTED =
+  process.platform === 'darwin' || (process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22621);
+let desktopGlassActive = false;
+
+function wantsDesktopGlass() {
+  if (!DESKTOP_GLASS_SUPPORTED) return false;
+  if (!app.isPackaged && process.argv.includes('--desktop-glass')) return true;
+  try {
+    return JSON.parse(fs.readFileSync(getWindowSettingsPath(), 'utf-8')).desktopGlass === true;
+  } catch {
+    return false;
+  }
 }
 
 function isTrustedRendererUrl(rawUrl) {
@@ -120,12 +140,18 @@ function savePersistedState(state) {
 }
 
 function createWindow() {
+  // Chosen when the window opens: the system ignores or breaks this effect when it is switched on later.
+  desktopGlassActive = wantsDesktopGlass();
   mainWindow = new BrowserWindow({
     width: 1460,
     height: 920,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#14121a',
+    ...(!desktopGlassActive
+      ? { backgroundColor: '#14121a' }
+      : process.platform === 'darwin'
+        ? { backgroundColor: '#00000000', vibrancy: 'under-window', visualEffectState: 'active' }
+        : { backgroundColor: '#00000000', backgroundMaterial: 'acrylic' }),
     title: 'Agent Canvas',
     // Shown once the interface is painted (no empty dark window during startup).
     show: false,
@@ -134,6 +160,10 @@ function createWindow() {
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: [
+        ...(DESKTOP_GLASS_SUPPORTED ? ['--desktop-glass-supported'] : []),
+        ...(desktopGlassActive ? ['--desktop-glass-active'] : []),
+      ],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -339,7 +369,7 @@ function createWindow() {
   });
 }
 
-ipcMain.handle('pty:spawn', (event, payload) => {
+ipcMain.handle('pty:spawn', async (event, payload) => {
   if (!isTrustedIpc(event)) return { ok: false, error: 'Untrusted renderer' };
   const { id, options } = payload || {};
   if (!isValidSessionId(id) || !options || typeof options !== 'object' || Array.isArray(options)) {
@@ -354,8 +384,18 @@ ipcMain.handle('pty:spawn', (event, payload) => {
     return { ok: false, error: 'Invalid working directory' };
   }
   if (!ptyManager) return { ok: false };
+  let cwd = options.cwd;
+  if (options.separateFolder === true && cwd && commandType !== 'shell') {
+    const label = typeof options.label === 'string' ? options.label : '';
+    const folder = await worktrees.prepareWorktree(getWorktreesDir(), cwd, id, commandType, label);
+    // Never falls back to the shared folder: the user asked for the AIs to be kept apart.
+    if (!folder.ok) return folder;
+    cwd = folder.path;
+  }
+  if (!ptyManager) return { ok: false };
   return ptyManager.spawnSession(id, {
     ...options,
+    cwd,
     commandType,
     cols: Number.isFinite(options.cols) ? Math.max(2, Math.min(500, Math.floor(options.cols))) : 80,
     rows: Number.isFinite(options.rows) ? Math.max(1, Math.min(300, Math.floor(options.rows))) : 24,
@@ -454,6 +494,46 @@ ipcMain.handle('git:status', async (event, projectPath) => {
     modifiedFiles: files.slice(0, 200),
     totalModified: files.length,
   };
+});
+
+/** Separate folders of the AIs. The page only gives the project and a branch name; folders are worked out here. */
+function handleWorktree(channel, action) {
+  ipcMain.handle(channel, async (event, payload) => {
+    if (!isTrustedIpc(event)) return { ok: false, error: 'Untrusted renderer' };
+    const { projectPath, branch, force } = payload || {};
+    if (typeof projectPath !== 'string' || projectPath.length > 4096 || !path.isAbsolute(projectPath) || !fs.existsSync(projectPath)) {
+      return { ok: false, error: "Ce dossier n'existe pas." };
+    }
+    try {
+      return await action(getWorktreesDir(), projectPath, branch, force === true);
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+}
+handleWorktree('worktree:list', worktrees.listWorktrees);
+handleWorktree('worktree:diff', worktrees.diffWorktree);
+handleWorktree('worktree:merge', worktrees.mergeWorktree);
+handleWorktree('worktree:remove', worktrees.removeWorktree);
+
+ipcMain.handle('window:setDesktopGlass', (event, enabled) => {
+  if (!isTrustedIpc(event) || typeof enabled !== 'boolean') return false;
+  try {
+    fs.mkdirSync(getUserDataDir(), { recursive: true });
+    fs.writeFileSync(getWindowSettingsPath(), JSON.stringify({ desktopGlass: enabled }), 'utf-8');
+    return true;
+  } catch (err) {
+    console.warn('[Window] Failed to save settings:', err.message);
+    return false;
+  }
+});
+
+ipcMain.handle('app:relaunch', (event) => {
+  if (!isTrustedIpc(event)) return false;
+  app.relaunch();
+  // A normal quit lets the page save the canvas first.
+  setImmediate(() => app.quit());
+  return true;
 });
 
 ipcMain.handle('cli:detect', async (event) => {

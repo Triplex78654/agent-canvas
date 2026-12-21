@@ -57,6 +57,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Nothing is published unless the real app works on Windows.
+      - run: npm run test:desktop
 
       - name: Créer l'étiquette de la version (v${{ needs.check.outputs.version }})
         shell: bash

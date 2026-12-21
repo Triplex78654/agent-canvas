@@ -27,7 +27,8 @@ An infinite canvas to run **several command-line AIs at the same time** (Claude 
 
 - **Workspace**: pick your project folder. Consoles start there and the panel shows its real git status.
 - **Command bar**: type `@` to message one AI, a team or everyone.
-- **Two themes**: black and white glass (default) or classic.
+- **One folder per AI** (optional): each AI works in its own git worktree. Read its changes, then merge or delete them.
+- **Three themes**: black and white glass, see-through glass that blurs your desktop (Windows 11, macOS), or classic.
 - **Autosave**: the canvas is restored at the next start, and no AI restarts by itself.
 
 Agent Canvas contains **no AI** and gives no free access to any: it drives the tools already installed on your PC, with **your** accounts and quotas.
@@ -77,6 +78,7 @@ npm install
 npm run dev        # Vite + Electron
 npm run build      # type check + interface build
 npm test           # unit tests
+npm run test:desktop  # drives the real app
 npm run dist:win   # Windows installer in release/
 ```
 

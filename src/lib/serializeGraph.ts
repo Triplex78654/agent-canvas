@@ -73,6 +73,7 @@ export function serializeGraph(
         height: Math.round(height),
         label: 'Workspace Git',
         projectPath: wd.projectPath,
+        separateFolders: wd.separateFolders || undefined,
         branchName: wd.branchName,
       };
     }

@@ -24,7 +24,8 @@ npm test
 | `src/services/teamCollabBus.ts` | Task splitting, relay prompts, messages between AIs |
 | `src/lib/` | Small pure functions, each with a test |
 | `packages/agent-terminal-text/` | Reading CLI output, usable on its own |
-| `electron/` | Window, terminals, updates |
+| `electron/` | Window, terminals, separate folders, updates |
+| `tests/desktop/` | Drives the real app from start to finish |
 
 ## Pull requests
 

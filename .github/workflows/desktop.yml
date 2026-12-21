@@ -1,0 +1,32 @@
+# Drives the real desktop app on Windows (Electron, PowerShell terminals) and keeps screenshots.
+name: Desktop test (Windows)
+
+on:
+  push:
+    branches: [main, 'open-source-ready', 'feat/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:desktop
+        env:
+          DESKTOP_TEST_SHOTS: ${{ runner.temp }}/shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots

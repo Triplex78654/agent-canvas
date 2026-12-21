@@ -1,0 +1,147 @@
+/**
+ * Drives the real desktop app (Electron, real terminals) on a throwaway project:
+ * separate folders, detection of a closed AI, changes view, merge, see-through window.
+ * Run with: npm run test:desktop
+ */
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { _electron } from 'playwright-core';
+
+const require = createRequire(import.meta.url);
+const root = path.resolve(import.meta.dirname, '../..');
+const shots = process.env.DESKTOP_TEST_SHOTS || path.join(os.tmpdir(), 'agent-canvas-shots');
+const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-canvas-desktop-')));
+const project = path.join(tmp, 'project');
+const userData = path.join(tmp, 'user-data');
+const isWin = process.platform === 'win32';
+fs.mkdirSync(shots, { recursive: true });
+fs.mkdirSync(project);
+fs.mkdirSync(userData);
+const git = (...args) => execFileSync('git', args, { cwd: project, stdio: 'pipe' }).toString();
+git('init', '-q');
+git('config', 'user.name', 'Test');
+git('config', 'user.email', 'test@example.com');
+fs.writeFileSync(path.join(project, 'README.md'), 'hello\n');
+// Stands in for an AI: works for a while, writes a file, then closes.
+fs.writeFileSync(
+  path.join(project, 'fake-ai.cjs'),
+  "require('fs').writeFileSync('ai.txt', 'written by the AI\\n'); setTimeout(() => {}, 5000);\n"
+);
+git('add', '.');
+git('commit', '-qm', 'first');
+
+const node = (id, type, x, extra) => ({ id, type, position: { x, y: 0 }, label: id, ...extra });
+fs.writeFileSync(
+  path.join(userData, 'canvas-state.json'),
+  JSON.stringify({
+    version: 3,
+    updatedAt: new Date().toISOString(),
+    nodes: [
+      node('workspace-1', 'workspaceNode', 0, { width: 440, height: 600, projectPath: project, separateFolders: true }),
+      node('console-1', 'consoleNode', 500, { width: 560, height: 420, label: 'Fausse IA', commandType: 'claude', customCommand: 'node fake-ai.cjs' }),
+    ],
+    edges: [],
+  })
+);
+
+const vite = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), '--port', '5173', '--strictPort'], { cwd: root, stdio: 'ignore' });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(what, check, timeout = 40_000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    if (await check().catch(() => false)) return console.log('ok -', what);
+    if (Date.now() > end) throw new Error(`timeout: ${what}`);
+    await wait(300);
+  }
+}
+async function launch(...extra) {
+  const app = await _electron.launch({
+    executablePath: require('electron'),
+    args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), `--user-data-dir=${userData}`, root, ...extra],
+    cwd: root,
+  });
+  const page = await app.firstWindow();
+  await page.evaluate(() => {
+    localStorage.setItem('agent-canvas:tutorial-seen:v1', '1');
+  });
+  page.on('dialog', (d) => d.accept().catch(() => {}));
+  await page.locator('.react-flow__node').first().waitFor({ timeout: 40_000 });
+  return { app, page };
+}
+
+let app;
+let page;
+try {
+  await until('dev server is up', async () => (await fetch('http://localhost:5173')).ok);
+  ({ app, page } = await launch());
+  const onboarding = page.getByText("J'ai compris les coûts et les risques.");
+  if (await onboarding.isVisible().catch(() => false)) {
+    await onboarding.click();
+    await page.getByRole('button', { name: 'Commencer' }).click();
+  }
+  await page.getByText('Un dossier par IA').waitFor();
+  await page.getByRole('button', { name: /^Start claude$/ }).click();
+
+  const state = () => page.evaluate(() => window.agentCanvasAPI.getPtyState('console-1'));
+  const list = () => page.evaluate((p) => window.agentCanvasAPI.listAgentFolders(p), project);
+  await until('the AI wrote in its own folder', async () => (await list()).items?.[0]?.changedFiles === 1);
+  assert.equal(fs.existsSync(path.join(project, 'ai.txt')), false, 'the project itself must stay untouched');
+  assert.equal((await state()).atShellPrompt, false, 'the AI is still running');
+  console.log('terminal mode:', (await state()).mode);
+  if (isWin) assert.equal((await state()).mode, 'node-pty');
+  await until('the closed AI is noticed', async () => (await state()).atShellPrompt === true);
+
+  const row = page.locator('.react-flow__node-workspaceNode').getByTitle('Voir ce que cette IA a changé');
+  await row.waitFor({ timeout: 20_000 });
+  await page.screenshot({ path: path.join(shots, '1-folders.png') });
+  await row.click();
+  await page.getByText('+written by the AI').waitFor();
+  await page.screenshot({ path: path.join(shots, '2-changes.png') });
+  await page.getByTitle('Fermer', { exact: true }).click();
+  await page.getByTitle('Ajouter ce travail à mon projet').click();
+  await until('the work reached the project', async () => fs.existsSync(path.join(project, 'ai.txt')));
+  assert.equal(git('status', '--porcelain').trim(), '');
+  await page.evaluate(() => window.agentCanvasAPI.killPty('console-1'));
+  await app.close();
+
+  // See-through window: opens, shows the page, survives maximise and restore.
+  ({ app, page } = await launch('--desktop-glass'));
+  const glass = await page.evaluate(() => window.agentCanvasAPI.desktopGlass);
+  console.log('desktop glass:', JSON.stringify(glass));
+  if (glass.supported) {
+    await page.evaluate(() => localStorage.setItem('agent-canvas:theme', 'desktop'));
+    await page.reload();
+    await page.locator('.react-flow__node').first().waitFor();
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgba(0, 0, 0, 0)');
+    const capture = async (name) => {
+      await wait(1500);
+      await page.screenshot({ path: path.join(shots, `${name}-page.png`) });
+      if (!isWin) return;
+      const file = path.join(shots, `${name}-screen.png`).replaceAll("'", "''");
+      execFileSync('powershell.exe', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $i.Save('${file}')`]);
+    };
+    const win = (fn) => app.evaluate(({ BrowserWindow }, f) => BrowserWindow.getAllWindows()[0][f](), fn);
+    await capture('3-glass');
+    await win('maximize');
+    await capture('4-glass-max');
+    await win('unmaximize');
+    await capture('5-glass-restored');
+  }
+  await app.close();
+  console.log('DESKTOP TEST PASSED');
+} catch (err) {
+  console.error(err);
+  await page?.screenshot({ path: path.join(shots, 'failure.png') }).catch(() => {});
+  process.exitCode = 1;
+  await app?.close().catch(() => {});
+} finally {
+  vite.kill();
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  } catch (_) {}
+}
+process.exit();

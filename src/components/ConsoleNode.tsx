@@ -275,10 +275,12 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             commandType: selectedCmdRef.current,
             customCommand: customCmdRef.current.trim() || undefined,
             cwd: nodeDataRef.current.projectCwd || undefined,
+            separateFolder: Boolean(nodeDataRef.current.separateFolders),
+            label: nodeDataRef.current.label,
             cols: xtermRef.current?.cols || 80,
             rows: xtermRef.current?.rows || 24,
           });
-          if (!session.ok) throw new Error('Impossible de démarrer la console.');
+          if (!session.ok) throw new Error(session.error || 'Impossible de démarrer la console.');
           if (!session.reused) {
             // Give the shell a moment to launch the CLI before checking whether it is ready.
             await sleep(1200);
@@ -464,10 +466,18 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
           commandType: selectedCmdRef.current,
           customCommand: customCmdRef.current.trim() || undefined,
           cwd: nodeDataRef.current.projectCwd || undefined,
+          separateFolder: Boolean(nodeDataRef.current.separateFolders),
+          label: nodeDataRef.current.label,
           cols: term.cols || 80,
           rows: term.rows || 24,
           // Re-attach after a remount: show what the agent printed meanwhile.
           replayHistory: true,
+        })
+        .then((res) => {
+          if (!res.ok) {
+            term.writeln(`\x1b[31m${res.error || 'Impossible de démarrer la console.'}\x1b[0m`);
+            nodeDataRef.current.onUpdateNode?.(id, { status: 'error' });
+          }
         })
         .catch((err) => {
           term.writeln(`\x1b[31m[Erreur lancement PTY]: ${String(err)}\x1b[0m`);

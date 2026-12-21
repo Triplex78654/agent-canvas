@@ -31,6 +31,8 @@ export interface ConsoleNodeData extends Record<string, unknown> {
   attentionRequired?: string;
   /** Dossier de travail (projet) dans lequel la console est lancée. */
   projectCwd?: string;
+  /** Each AI works in its own copy of the project (git worktree). */
+  separateFolders?: boolean;
   onUpdateNode?: (id: string, patch: Partial<ConsoleNodeData>) => void;
   onResizeNode?: (
     id: string,
@@ -127,6 +129,7 @@ export interface PersistedNodeRecord {
   // Specific data fields
   summaryContent?: string;
   projectPath?: string;
+  separateFolders?: boolean;
   branchName?: string;
   intervalMinutes?: number;
   triggerActive?: boolean;
@@ -217,8 +220,21 @@ export interface GitStatusResult {
   totalModified?: number;
 }
 
+export interface AgentFolder {
+  branch: string;
+  label: string;
+  changedFiles: number;
+}
+
 export interface AgentCanvasBridge {
   platform: string;
+  desktopGlass?: { supported: boolean; active: boolean };
+  setDesktopGlass?: (enabled: boolean) => Promise<boolean>;
+  relaunchApp?: () => Promise<boolean>;
+  listAgentFolders?: (projectPath: string) => Promise<{ ok: boolean; error?: string; items?: AgentFolder[] }>;
+  diffAgentFolder?: (projectPath: string, branch: string) => Promise<{ ok: boolean; error?: string; diff?: string; truncated?: boolean }>;
+  mergeAgentFolder?: (projectPath: string, branch: string) => Promise<{ ok: boolean; error?: string }>;
+  removeAgentFolder?: (projectPath: string, branch: string, force: boolean) => Promise<{ ok: boolean; error?: string; needsForce?: boolean }>;
   spawnPty: (
     id: string,
     options: {
@@ -227,9 +243,11 @@ export interface AgentCanvasBridge {
       cols?: number;
       rows?: number;
       cwd?: string;
+      separateFolder?: boolean;
+      label?: string;
       replayHistory?: boolean;
     }
-  ) => Promise<{ ok: boolean; mode?: string; shell?: string; reused?: boolean }>;
+  ) => Promise<{ ok: boolean; mode?: string; shell?: string; reused?: boolean; error?: string }>;
   writePty: (id: string, data: string) => void;
   resizePty: (id: string, cols: number, rows: number) => void;
   pausePty: (id: string, paused: boolean) => Promise<boolean>;
