@@ -226,8 +226,11 @@
 [data-theme='glass'] .react-flow__controls-button { background: #1a1a1c !important; border-color: #38383c !important; }
 [data-theme='glass'] .react-flow__controls-button:hover { fill: #ffffff !important; }
 [data-theme='glass'] { color-scheme: dark; }
-[data-theme='glass'] .react-flow__handle {
-  background: #f4f4f5 !important;
-  border-color: #0b0b0d !important;
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.4) !important;
+/* In the base layer on purpose: an !important there wins over Tailwind's !important utilities. */
+@layer base {
+  [data-theme='glass'] .react-flow__handle {
+    background: #f4f4f5 !important;
+    border-color: #0b0b0d !important;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.4) !important;
+  }
 }
