@@ -125,13 +125,13 @@
 .react-flow__controls-button {
   background: #1c1a22 !important;
   border-bottom: 1px solid #2d2a37 !important;
-  fill: #a1a1aa !important;
+  color: #f4f4f5 !important;
   transition: all 0.15s ease;
 }
 
 .react-flow__controls-button:hover {
   background: #26232e !important;
-  fill: #ff6a3d !important;
+  color: #ff6a3d !important;
 }
 
 .react-flow__attribution {
