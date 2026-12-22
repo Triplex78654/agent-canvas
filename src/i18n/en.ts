@@ -946,8 +946,6 @@ export const EN: Record<string, string> = {
     'Installed version: {0} · click to look for an update',
   'Propose un plan en 5 étapes maximum pour une petite appli de liste de courses. L\'IA suivante relit le plan et l\'améliore.':
     'Propose a plan in 5 steps at most for a small shopping list app. The next AI reviews the plan and improves it.',
-  'La version d\'essai en Rust ne se met pas encore à jour toute seule.':
-    'The Rust preview does not update by itself yet.',
   'Plus de crédits sur le compte de cette IA : recharge-le ou change de mode de connexion (ex. /auth pour Gemini CLI).':
     'This AI\'s account is out of credits: top it up or change how you sign in (e.g. /auth for Gemini CLI).',
   'Connexion refusée : clé API invalide ou session expirée. Reconnecte-toi dans la console.':

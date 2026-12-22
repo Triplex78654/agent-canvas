@@ -23,5 +23,12 @@
     "publisher": "Triplex78654",
     "license": "MIT",
     "windows": { "nsis": { "installMode": "currentUser", "languages": ["French", "English"] } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI1QjUwMTBBMDRENDgyMEYKUldRUGd0UUVDZ0cxSldRQWJQVG1ZTWgvMDJvaVI1a0lnTjZNVXl3VloxR094eXhGU0VNRUl3c1QK",
+      "endpoints": ["https://github.com/Triplex78654/agent-canvas/releases/download/rust-latest/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   }
 }
