@@ -8,8 +8,7 @@ import {
   MiniMap,
   useNodesState,
   useEdgesState,
-  applyNodeChanges,
-  NodeChange,
+  NodeChangeset,
   Node,
   Edge,
   Viewport,
@@ -17,7 +16,6 @@ import {
   addEdge,
   Connection,
 } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
 import {
   HardDrive,
   CheckCircle2,
@@ -128,8 +126,8 @@ export default function App() {
   // Custom onNodesChange handler that protects team child consoles from being displaced
   // by xyflow's NodeResizer when resizing the parent team frame from top/left corners
   const handleNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      const removedChanges = changes.filter((c) => c.type === 'remove');
+    (changes: NodeChangeset<Node>) => {
+      const removedChanges = changes.getByType('remove');
       if (removedChanges.length > 0) {
         const removedIds = new Set(removedChanges.map((c: any) => c.id));
         setEdges((eds) =>
@@ -148,7 +146,7 @@ export default function App() {
           }
         }
 
-        const sanitizedChanges = changes.map((c) => {
+        const sanitizedChanges = changes.toArray().map((c) => {
           // If xyflow emits a synthetic relative position change for a child console during parent resize
           // (c.dragging is false/undefined), preserve the child's established grid position
           if (c.type === 'position' && childConsoleMap.has(c.id)) {
@@ -163,7 +161,7 @@ export default function App() {
           return c;
         });
 
-        return applyNodeChanges(sanitizedChanges, currentNodes);
+        return new NodeChangeset(sanitizedChanges).applyTo(currentNodes);
       });
     },
     [setNodes, setEdges]
@@ -2359,6 +2357,9 @@ export default function App() {
         multiSelectionKeyCode="Shift"
         selectionKeyCode="Shift"
         proOptions={{ hideAttribution: true }}
+        // The app has its own themes: don't follow the system one, and keep edges under the cards.
+        forceColorMode="light"
+        elevateEdgesOnSelect={false}
       >
         <Background
           variant={BackgroundVariant.Dots}

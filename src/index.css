@@ -1,4 +1,7 @@
+/* React Flow ships its styles in a layer: it must come after the Tailwind reset. */
+@layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
+@import "@xyflow/react/style.css";
 @config "../tailwind.config.js";
 
 @layer base {
