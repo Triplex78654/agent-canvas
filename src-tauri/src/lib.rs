@@ -3,6 +3,7 @@ mod git;
 mod pty;
 mod sessions;
 mod storage;
+mod update;
 mod worktrees;
 
 use pty::{PtyManager, SessionState, SpawnRequest};
@@ -306,6 +307,8 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::UpdateState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             app.manage(PtyManager::new(Arc::new(move |channel, payload| {
@@ -327,11 +330,13 @@ pub fn run() {
                 Err(_) => window,
             };
             window.build()?;
+            update::check_regularly(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             pty_spawn, pty_write, pty_resize, pty_pause, pty_state, pty_kill, storage_load, storage_save, git_status,
-            agent_folders, claude_usage, notify, detect_clis, pick_folder, app_env, set_desktop_glass, open_external
+            agent_folders, claude_usage, notify, detect_clis, pick_folder, app_env, set_desktop_glass, open_external,
+            update::check_update, update::install_update
         ])
         .build(tauri::generate_context!())
         .expect("Agent Canvas could not start");
