@@ -29,9 +29,9 @@
     "@xterm/xterm": "^5.5.0",
     "@xyflow/react": "^12.4.2",
     "electron-updater": "^6.8.9",
-    "lucide-react": "^0.475.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "lucide-react": "^1.95.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "optionalDependencies": {
     "node-pty": "^1.1.0-beta33"
@@ -40,8 +40,8 @@
     "@tailwindcss/postcss": "^4.3.3",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.10.0",
-    "@types/react": "^18.3.18",
-    "@types/react-dom": "^18.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "concurrently": "^9.1.2",
     "electron": "^44.11.6",
