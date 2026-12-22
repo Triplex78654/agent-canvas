@@ -19,4 +19,6 @@ Réponds en français au propriétaire. Commentaires et docs publiques en anglai
 
 ## Pièges
 - Textes : `t('texte français')` dans le code, traduction dans `src/i18n/en.ts`. Un test échoue s'il en manque une.
-- Dépendances en retard d'une version majeure (React, xterm, React Flow, lucide, Vite) : une migration à la fois, jamais au passage d'une autre tâche.
+- Interface à jour au 22/12/2026 : React 19, Vite 8, TypeScript 7, React Flow 13, xterm 6. Une montée de version majeure à la fois, jamais au passage d'une autre tâche, avec une comparaison avant/après des deux thèmes.
+- React Flow 13 range ses styles dans la couche CSS `xyflow` (ordre fixé en haut de `src/index.css`) et colore ses boutons avec `color`, pas `fill`.
+- `src/lib/xtermScaleFix.ts` corrige la souris dans le canevas zoomé avec une partie interne d'xterm : à revérifier à chaque version d'xterm.
