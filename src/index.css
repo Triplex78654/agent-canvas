@@ -145,22 +145,9 @@
   border-radius: 12px;
 }
 
-/* Custom subtle scrollbars for xterm */
-.xterm-viewport::-webkit-scrollbar {
-  width: 6px;
-}
-
-.xterm-viewport::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.xterm-viewport::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+/* Subtle scrollbars for xterm (their colors are in the terminal theme) */
+.xterm .xterm-scrollable-element > .scrollbar > .slider {
   border-radius: 9999px;
-}
-
-.xterm-viewport::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 106, 61, 0.45);
 }
 
 @keyframes nodeAppear {
