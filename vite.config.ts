@@ -48,11 +48,13 @@ export default defineConfig({
   },
   build: {
     chunkSizeWarningLimit: 800,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          xyflow: ['@xyflow/react'],
-          xterm: ['@xterm/xterm', '@xterm/addon-fit'],
+        codeSplitting: {
+          groups: [
+            { name: 'xyflow', test: /node_modules[\\/]@xyflow/ },
+            { name: 'xterm', test: /node_modules[\\/]@xterm/ },
+          ],
         },
       },
     },
