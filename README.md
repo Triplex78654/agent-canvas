@@ -94,7 +94,7 @@ npm run dist:win   # installer in release/ (also dist:linux, dist:mac)
 
 ### Rust version (preview)
 
-`src-tauri/` holds the same app with its engine rewritten in Rust (Tauri): the installer is about 3 MB instead of 130 MB. Test builds are published as [pre-releases](https://github.com/Triplex78654/agent-canvas/releases) and do not update by themselves. Building it needs [Rust](https://rustup.rs).
+`src-tauri/` holds the same app with its engine rewritten in Rust (Tauri): the installer is about 3 MB instead of 130 MB. Test builds are published as [pre-releases](https://github.com/Triplex78654/agent-canvas/releases) and update themselves inside the app. Building it needs [Rust](https://rustup.rs).
 
 ```bash
 npm run rust:dev

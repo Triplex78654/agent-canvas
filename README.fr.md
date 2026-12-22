@@ -83,7 +83,7 @@ Chaque push est vérifié automatiquement (TypeScript, build, tests) par `.githu
 
 Organisation du code : `src/App.tsx` (canvas), `src/hooks/` (actions d'équipe, sauvegarde auto), `src/lib/` (fonctions pures testées : texte des terminaux, mise en page, sauvegarde), `src/components/`, `packages/agent-terminal-text/` (lecture des terminaux, réutilisable), `electron/` (fenêtre, terminaux, mises à jour), `tests/`.
 
-Une version au moteur réécrit en Rust (Tauri) existe dans `src-tauri/`. Elle est publiée en version d'essai et ne se met pas à jour toute seule.
+Une version au moteur réécrit en Rust (Tauri) existe dans `src-tauri/`. Elle est publiée en version d'essai et se met à jour depuis l'appli.
 
 Stack : Electron, React, TypeScript, Vite, Tailwind, React Flow (`@xyflow/react`), xterm.js, node-pty.
 

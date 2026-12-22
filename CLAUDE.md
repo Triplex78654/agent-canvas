@@ -12,7 +12,7 @@ Réponds en français au propriétaire. Commentaires et docs publiques en anglai
 
 ## Publication
 - **Un push sur `main` avec une nouvelle `version` dans `package.json` publie l'appli à tous les utilisateurs** (`release.yml`). Ne change pas ce numéro et ne fusionne pas dans `main` sans accord.
-- Les étiquettes `rust-v*` publient une préversion Rust.
+- Préversion Rust : étiquette `rust-v<version>`, la même version que `package.json`. Les applis Rust installées lisent `latest.json` dans la release fixe `rust-latest`. Il faut le secret GitHub `TAURI_SIGNING_PRIVATE_KEY` ; sans lui, pas de mise à jour automatique. Ne change jamais la clé publique de `tauri.conf.json` : les applis déjà installées refuseraient les mises à jour.
 
 ## Avant de dire que c'est fini
 `npm run build`, `npm test`, et `npm run test:desktop` si `electron/` ou les terminaux ont changé.
