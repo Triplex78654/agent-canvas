@@ -223,8 +223,8 @@
   background: rgba(255, 255, 255, 0.08) !important;
   border-color: rgba(255, 255, 255, 0.65) !important;
 }
-[data-theme='glass'] .react-flow__controls-button { background: #1a1a1c !important; border-color: #38383c !important; }
-[data-theme='glass'] .react-flow__controls-button:hover { fill: #ffffff !important; }
+[data-theme='glass'] .react-flow__controls-button { background: #1a1a1c !important; border-color: #38383c !important; color: #f4f4f5 !important; }
+[data-theme='glass'] .react-flow__controls-button:hover { color: #ffffff !important; }
 [data-theme='glass'] { color-scheme: dark; }
 /* In the base layer on purpose: an !important there wins over Tailwind's !important utilities. */
 @layer base {

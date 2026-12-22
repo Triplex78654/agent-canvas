@@ -1,4 +1,7 @@
+/* React Flow ships its styles in a layer: it must come after the Tailwind reset. */
+@layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
+@import "@xyflow/react/style.css";
 @config "../tailwind.config.js";
 
 @layer base {
@@ -122,13 +125,13 @@
 .react-flow__controls-button {
   background: #1c1a22 !important;
   border-bottom: 1px solid #2d2a37 !important;
-  fill: #a1a1aa !important;
+  color: #f4f4f5 !important;
   transition: all 0.15s ease;
 }
 
 .react-flow__controls-button:hover {
   background: #26232e !important;
-  fill: #ff6a3d !important;
+  color: #ff6a3d !important;
 }
 
 .react-flow__attribution {
@@ -142,22 +145,9 @@
   border-radius: 12px;
 }
 
-/* Custom subtle scrollbars for xterm */
-.xterm-viewport::-webkit-scrollbar {
-  width: 6px;
-}
-
-.xterm-viewport::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.xterm-viewport::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+/* Subtle scrollbars for xterm (their colors are in the terminal theme) */
+.xterm .xterm-scrollable-element > .scrollbar > .slider {
   border-radius: 9999px;
-}
-
-.xterm-viewport::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 106, 61, 0.45);
 }
 
 @keyframes nodeAppear {

@@ -389,7 +389,12 @@ export const ConsoleNode: React.FC<NodeProps> = ({ id, data, selected }) => {
       fontSize: 13,
       lineHeight: 1.35,
       allowProposedApi: true,
+      // Width of the scrollbar.
+      overviewRuler: { width: 8 },
       theme: {
+        scrollbarSliderBackground: 'rgba(255, 255, 255, 0.12)',
+        scrollbarSliderHoverBackground: 'rgba(255, 106, 61, 0.45)',
+        scrollbarSliderActiveBackground: 'rgba(255, 106, 61, 0.6)',
         background: '#16141c',
         foreground: '#e4e4e7',
         cursor: '#ff6a3d',
